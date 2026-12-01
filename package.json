@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "test:markdown": "esbuild scripts/markdown.test.tsx --bundle --platform=node --jsx=automatic --alias:@=. --log-level=warning --outfile=node_modules/.cache/markdown.test.cjs && node node_modules/.cache/markdown.test.cjs",
     "build:cf": "opennextjs-cloudflare build",
     "deploy:cf": "opennextjs-cloudflare build && wrangler deploy",
     "preview:cf": "opennextjs-cloudflare build && wrangler dev",

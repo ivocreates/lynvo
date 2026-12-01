@@ -3,21 +3,23 @@ import { Space_Grotesk, Manrope, JetBrains_Mono } from "next/font/google";
 import { getSiteUrl } from "@/lib/env";
 import "./globals.css";
 
+// All three are variable fonts. Leaving `weight` out loads the full weight axis
+// (Space Grotesk 300–700, Manrope 200–800, JetBrains Mono 100–800), so <strong>,
+// font-semibold and font-bold use the real bold glyphs instead of faux bold.
+// Manrope used to load only 400/500, which made bold text in letters and
+// documents render as synthesised or medium weight, especially in print/PDF.
 const display = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
   variable: "--font-display",
 });
 
 const body = Manrope({
   subsets: ["latin"],
-  weight: ["400", "500"],
   variable: "--font-body",
 });
 
 const mono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400"],
   variable: "--font-mono",
 });
 

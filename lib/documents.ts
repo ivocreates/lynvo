@@ -1,3 +1,5 @@
+import { isTableSeparator, tableCells } from "@/lib/markdown";
+
 export type DocType =
   | "contract"
   | "offer_letter"
@@ -154,7 +156,8 @@ const PAGE_BREAK_PATTERN = /^(-{3,}|={3,}|\[\[\s*page(?:\s*break)?\s*\]\])$/i;
 
 /**
  * Parses the pasted body into blocks. Text is never treated as HTML, so an
- * author cannot inject markup into the rendered document.
+ * author cannot inject markup into the rendered document. Inline Markdown in
+ * block text is rendered by DocumentBody via the shared parser in lib/markdown.
  */
 export function parseDocumentBody(body: string): DocBlock[] {
   const blocks: DocBlock[] = [];
@@ -188,28 +191,25 @@ export function parseDocumentBody(body: string): DocBlock[] {
     // | cell | cell | rows form a table; |---| separator rows are skipped.
     if (line.startsWith("|")) {
       if (list || ordered) flush();
-      const cells = line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
-      if (cells.every((cell) => /^:?-{2,}:?$/.test(cell))) continue;
+      const cells = tableCells(line);
+      if (isTableSeparator(cells)) continue;
       table = table ?? [];
       table.push(cells);
       continue;
     }
     if (table) flush();
 
-    if (line.startsWith("## ")) {
+    // # heading; ## and deeper are subheadings. Trailing #s are dropped.
+    const heading = /^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/.exec(line);
+    if (heading) {
       flush();
-      blocks.push({ kind: "subheading", text: line.slice(3).trim() });
+      blocks.push({ kind: heading[1].length === 1 ? "heading" : "subheading", text: heading[2] });
       continue;
     }
-    if (line.startsWith("# ")) {
-      flush();
-      blocks.push({ kind: "heading", text: line.slice(2).trim() });
-      continue;
-    }
-    if (/^[-*]\s+/.test(line)) {
+    if (/^[-*+]\s+/.test(line)) {
       if (ordered) flush();
       list = list ?? [];
-      list.push(line.replace(/^[-*]\s+/, ""));
+      list.push(line.replace(/^[-*+]\s+/, ""));
       continue;
     }
     if (/^\d+[.)]\s+/.test(line)) {

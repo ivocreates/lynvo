@@ -1,6 +1,12 @@
+import { InlineMarkdown } from "@/components/ui/markdown";
 import type { DocBlock } from "@/lib/documents";
+import { inlineText } from "@/lib/markdown";
 
-/** Renders parsed document blocks. Text is always text, never HTML. */
+/**
+ * Renders parsed document blocks (offer letters, agreements, reports). Inline
+ * Markdown (**bold**, *italic*, links...) goes through the shared safe parser;
+ * text is always rendered as React text, never HTML.
+ */
 export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
   return (
     <section className="mt-4 space-y-3">
@@ -17,13 +23,13 @@ export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
           case "heading":
             return (
               <h2 key={index} className="mt-5 break-after-avoid font-display text-base font-semibold">
-                {block.text}
+                <InlineMarkdown text={block.text} />
               </h2>
             );
           case "subheading":
             return (
               <h3 key={index} className="mt-4 break-after-avoid text-[13px] font-semibold uppercase tracking-wide text-ink-900/80">
-                {block.text}
+                <InlineMarkdown text={block.text} />
               </h3>
             );
           case "list":
@@ -31,7 +37,7 @@ export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
               <ul key={index} className="list-disc space-y-1 pl-5">
                 {block.items.map((item, itemIndex) => (
                   <li key={itemIndex} className="break-inside-avoid">
-                    {item}
+                    <InlineMarkdown text={item} />
                   </li>
                 ))}
               </ul>
@@ -41,7 +47,7 @@ export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
               <ol key={index} className="list-decimal space-y-1 pl-5">
                 {block.items.map((item, itemIndex) => (
                   <li key={itemIndex} className="break-inside-avoid">
-                    {item}
+                    <InlineMarkdown text={item} />
                   </li>
                 ))}
               </ol>
@@ -54,19 +60,19 @@ export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
                   <tr className="border-y border-ink-900/25 bg-ink-900/[0.04]">
                     {head.map((cell, cellIndex) => (
                       <th key={cellIndex} className={`px-2 py-1.5 font-semibold ${cellIndex > 0 ? "text-right" : "text-left"}`}>
-                        {cell}
+                        <InlineMarkdown text={cell} />
                       </th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {body.map((row, rowIndex) => {
-                    const isTotal = /^(total|net|gross)/i.test(row[0] ?? "");
+                    const isTotal = /^(total|net|gross)/i.test(inlineText(row[0] ?? "").trim());
                     return (
                       <tr key={rowIndex} className={`border-b border-ink-900/10 ${isTotal ? "font-semibold" : ""}`}>
                         {row.map((cell, cellIndex) => (
                           <td key={cellIndex} className={`px-2 py-1.5 ${cellIndex > 0 ? "text-right" : "text-left"}`}>
-                            {cell}
+                            <InlineMarkdown text={cell} />
                           </td>
                         ))}
                       </tr>
@@ -79,7 +85,7 @@ export default function DocumentBody({ blocks }: { blocks: DocBlock[] }) {
           default:
             return (
               <p key={index} className="break-inside-avoid text-justify">
-                {block.text}
+                <InlineMarkdown text={block.text} />
               </p>
             );
         }
