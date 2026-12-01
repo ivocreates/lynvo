@@ -152,11 +152,18 @@ export default function DocumentLetterhead({
             </p>
             <p className="text-ink-900/70">
               {doc.recipient_signed_at
-                ? `Signed ${new Date(doc.recipient_signed_at).toLocaleDateString("en-IN")}`
+                ? `${doc.recipient_signature_method && doc.recipient_signature_method !== "upload" ? "E-signed" : "Signed"} ${new Date(doc.recipient_signed_at).toLocaleDateString("en-IN")}`
                 : doc.acknowledged_at
                   ? `Acknowledged ${new Date(doc.acknowledged_at).toLocaleDateString("en-IN")}`
                 : "Recipient signature"}
             </p>
+            {doc.recipient_signed_at && doc.recipient_signature_method && doc.recipient_signature_method !== "upload" && (
+              <p className="mt-0.5 max-w-[16rem] text-[9px] leading-tight text-ink-900/55">
+                Electronically signed by {doc.recipient_signature_name || "the recipient"} on{" "}
+                {new Date(doc.recipient_signed_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
+                {doc.recipient_signature_ip ? ` · IP ${doc.recipient_signature_ip}` : ""}
+              </p>
+            )}
           </div>
         )}
         {stampUrl && (

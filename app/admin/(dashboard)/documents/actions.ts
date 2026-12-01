@@ -10,10 +10,12 @@ import {
   DOC_AUDIENCES,
   DOC_STATUSES,
   DOC_TYPES,
+  isSignatureMode,
   suggestReference,
   type DocAudience,
   type DocStatus,
   type DocType,
+  type SignatureMode,
 } from "@/lib/documents";
 import { formatFieldValues, getTemplate, renderTemplate } from "@/lib/legal-templates";
 import { companyValues, readFieldValues, staffValues } from "@/lib/legal-autofill";
@@ -46,10 +48,16 @@ const schema = z.object({
     .transform((value) => value || new Date().toISOString().slice(0, 10)),
   effective_from: optional(10),
   effective_to: optional(10),
-  signature_required: z
-    .string()
-    .optional()
-    .transform((value) => value === "on"),
+  // "none" | "esign" | "upload" | "any"; older forms post signature_required=on.
+  signature: z.string().optional(),
+  signature_required: z.string().optional(),
+}).transform(({ signature, signature_required, ...rest }) => {
+  const choice = signature ?? (signature_required === "on" ? "any" : "none");
+  return {
+    ...rest,
+    signature_required: choice !== "none",
+    signature_mode: isSignatureMode(choice) ? choice : ("any" as SignatureMode),
+  };
 });
 
 function parse(formData: FormData) {
@@ -63,6 +71,7 @@ function parse(formData: FormData) {
     issue_date: formData.get("issue_date") ?? undefined,
     effective_from: formData.get("effective_from") ?? undefined,
     effective_to: formData.get("effective_to") ?? undefined,
+    signature: formData.get("signature") ?? undefined,
     signature_required: formData.get("signature_required") ?? undefined,
   });
 }
@@ -233,6 +242,9 @@ export async function setDocumentStatus(formData: FormData) {
   if (status === "issued") {
     updates.recipient_signature_url = null;
     updates.recipient_signed_at = null;
+    updates.recipient_signature_method = null;
+    updates.recipient_signature_name = null;
+    updates.recipient_signature_ip = null;
   }
   const { error } = await db.from("staff_documents").update(updates).eq("id", id);
 

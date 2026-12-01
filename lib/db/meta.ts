@@ -837,7 +837,11 @@ export const TABLES: Record<string, TableMeta> = {
       "updated_at": "text",
       "signature_required": "bool",
       "recipient_signature_url": "text",
-      "recipient_signed_at": "text"
+      "recipient_signed_at": "text",
+      "signature_mode": "text",
+      "recipient_signature_method": "text",
+      "recipient_signature_name": "text",
+      "recipient_signature_ip": "text"
     },
     "relations": {
       "recipient_id": "profiles",

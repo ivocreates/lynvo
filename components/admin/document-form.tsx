@@ -4,6 +4,7 @@ import {
   DOC_TYPES,
   DOC_TYPE_LABELS,
   PLACEHOLDERS,
+  SIGNATURE_OPTIONS,
   type StaffDocument,
 } from "@/lib/documents";
 
@@ -141,21 +142,35 @@ export default function DocumentForm({
                 className={FIELD_CLASS}
               />
             </div>
-            <div>
-              <label className="flex items-center gap-2 text-sm text-ink-900">
-                <input
-                  type="checkbox"
-                  name="signature_required"
-                  defaultChecked={doc?.signature_required ?? false}
-                  className="h-4 w-4 accent-brand-700"
-                />
-                Require recipient signature before download
-              </label>
-              <p className="mt-1 text-xs text-text-primary/60">
-                Only applies to documents addressed to one person. The recipient uploads a PNG signature before
-                the document becomes viewable or downloadable.
+            <fieldset>
+              <legend className={LABEL_CLASS}>Recipient signature</legend>
+              <div className="mt-2 grid gap-2">
+                {SIGNATURE_OPTIONS.map((option) => {
+                  const current = doc?.signature_required ? doc.signature_mode ?? "any" : "none";
+                  return (
+                    <label
+                      key={option.value}
+                      className="flex cursor-pointer items-start gap-3 rounded-card border border-border bg-canvas-warm/60 px-3 py-2.5 transition-colors hover:border-brand-500 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-700/5"
+                    >
+                      <input
+                        type="radio"
+                        name="signature"
+                        value={option.value}
+                        defaultChecked={current === option.value}
+                        className="mt-0.5 h-4 w-4 accent-brand-700"
+                      />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium text-ink-900">{option.label}</span>
+                        <span className="block text-xs leading-5 text-text-primary/60">{option.description}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-text-primary/60">
+                Applies to documents addressed to one person. Download stays locked until they sign.
               </p>
-            </div>
+            </fieldset>
             <div>
               <label htmlFor="issue_date" className={LABEL_CLASS}>
                 Issue date

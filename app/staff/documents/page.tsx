@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { requireTeamMember } from "@/lib/auth";
 import { createClient } from "@/lib/db/server";
-import { DOC_TYPE_LABELS, type StaffDocument } from "@/lib/documents";
+import { DOC_TYPE_LABELS, SIGNATURE_METHOD_LABELS, type StaffDocument } from "@/lib/documents";
 import { CERTIFICATE_TYPE_LABELS, formatPeriod, type Certificate } from "@/lib/certificates";
 import { acknowledgeDocument } from "./actions";
-import DocumentSignatureUpload from "@/components/staff/document-signature-upload";
+import DocumentSigner from "@/components/staff/document-signer";
 
 export const metadata = { title: "My documents" };
 
@@ -32,85 +32,100 @@ export default async function StaffDocumentsPage() {
   const shared = docs.filter((doc) => doc.recipient_id !== profile.id);
 
   const renderDoc = (doc: StaffDocument, personal: boolean) => {
-    // Individually addressed documents must be acknowledged; signature is required if marked or pending.
-    const requiresAck = personal;
+    const needsSignature = personal && doc.signature_required;
     const signaturePending = doc.signature_required && !doc.recipient_signed_at;
-    const ackPending = requiresAck && !doc.acknowledged_at;
+    const ackPending = personal && !doc.acknowledged_at;
     const downloadLocked = signaturePending || ackPending;
-    const canAcknowledge = !signaturePending;
+    const steps = personal
+      ? [
+          { label: "Read", done: true },
+          ...(needsSignature ? [{ label: "Sign", done: !signaturePending }] : []),
+          { label: "Accept", done: Boolean(doc.acknowledged_at) },
+          { label: "Download", done: !downloadLocked },
+        ]
+      : [];
+    const current = steps.findIndex((step) => !step.done);
 
     return (
-      <li key={doc.id} className="rounded-card border border-border bg-surface p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <li key={doc.id} className="overflow-hidden rounded-card border border-border bg-surface">
+        <div className="flex flex-wrap items-start justify-between gap-3 p-5">
           <div className="min-w-0">
             <p className="font-display text-lg font-semibold text-ink-900">{doc.title}</p>
             <p className="mt-1 text-xs text-text-primary/60">
               {DOC_TYPE_LABELS[doc.doc_type]}
-              {doc.reference ? ` · ${doc.reference}` : ""} ·{" "}
-              {new Date(`${doc.issue_date}T00:00:00`).toLocaleDateString()}
+              {doc.reference ? ` · ${doc.reference}` : ""} · {new Date(`${doc.issue_date}T00:00:00`).toLocaleDateString()}
             </p>
           </div>
-          {downloadLocked ? (
-            <Link
-              href={`/admin/print/document/${doc.id}`}
-              className="rounded-card border border-warning/40 px-4 py-2 text-sm text-warning hover:bg-warning/10"
-            >
-              {signaturePending ? "Preview (sign to download)" : "Preview (acknowledge to download)"}
-            </Link>
-          ) : (
-            <Link
-              href={`/admin/print/document/${doc.id}`}
-              className="rounded-card border border-border px-4 py-2 text-sm hover:bg-canvas-warm"
-            >
-              Read &amp; download
-            </Link>
-          )}
+          <Link
+            href={`/admin/print/document/${doc.id}`}
+            className={`rounded-card px-4 py-2 text-sm font-medium ${
+              downloadLocked ? "border border-border hover:bg-canvas-warm" : "bg-brand-700 text-text-inverse hover:bg-ink-900"
+            }`}
+          >
+            {downloadLocked ? "Read document" : "Read & download"}
+          </Link>
         </div>
 
         {personal && (
-          <div className="mt-4 border-t border-border pt-3">
+          <div className="border-t border-border bg-canvas-warm/40 p-5">
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-2 text-xs" aria-label="Progress">
+              {steps.map((step, index) => (
+                <li key={step.label} className="flex items-center gap-2">
+                  <span
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold ${
+                      step.done
+                        ? "bg-success text-white"
+                        : index === current
+                          ? "bg-brand-700 text-text-inverse"
+                          : "border border-border bg-white text-text-primary/50"
+                    }`}
+                    aria-hidden
+                  >
+                    {step.done ? "✓" : index + 1}
+                  </span>
+                  <span className={index === current ? "font-semibold text-ink-900" : "text-text-primary/65"}>{step.label}</span>
+                  {index < steps.length - 1 && <span className="mx-1 h-px w-6 bg-border" aria-hidden />}
+                </li>
+              ))}
+            </ol>
+
             {doc.recipient_signature_url && (
-              <div className="mb-3 flex flex-wrap items-center gap-4 rounded-card border border-border bg-canvas-warm p-3">
+              <div className="mt-4 flex flex-wrap items-center gap-4 rounded-card border border-success/30 bg-white p-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={doc.recipient_signature_url}
-                  alt="Your signature"
-                  className="h-10 w-auto max-w-[160px] object-contain"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-medium text-success">
-                    Signature recorded {doc.recipient_signed_at ? `on ${new Date(doc.recipient_signed_at).toLocaleDateString()}` : ""}.
+                <img src={doc.recipient_signature_url} alt="Your signature" className="h-12 w-auto max-w-[180px] object-contain" />
+                <div className="min-w-0 flex-1 text-xs">
+                  <p className="font-medium text-success">
+                    Signed{doc.recipient_signed_at ? ` on ${new Date(doc.recipient_signed_at).toLocaleString()}` : ""}
+                    {doc.recipient_signature_method ? ` · ${SIGNATURE_METHOD_LABELS[doc.recipient_signature_method]}` : ""}
                   </p>
-                  <p className="text-[11px] text-text-primary/60">
-                    {doc.acknowledged_at
-                      ? "Document finalized and acknowledged."
-                      : "You can draw or upload a new signature below to replace it before acknowledging."}
+                  <p className="mt-0.5 text-text-primary/60">
+                    {doc.acknowledged_at ? "Finalised. You can download the signed copy." : "Need to change it? Sign again below before you accept."}
                   </p>
                 </div>
               </div>
             )}
-            {doc.signature_required && !doc.acknowledged_at && (
-              <DocumentSignatureUpload documentId={doc.id} />
+
+            {needsSignature && !doc.acknowledged_at && (
+              <div className="mt-4">
+                <DocumentSigner documentId={doc.id} mode={doc.signature_mode ?? "any"} signerName={profile.display_name ?? ""} />
+              </div>
             )}
-            <div className="mt-4 border-t border-border pt-3">
+
+            <div className="mt-4">
               {doc.acknowledged_at ? (
-                <p className="text-xs text-success">
-                  Acknowledged on {new Date(doc.acknowledged_at).toLocaleDateString()}.
-                </p>
+                <p className="text-xs text-success">Accepted on {new Date(doc.acknowledged_at).toLocaleDateString()}.</p>
               ) : (
                 <form action={acknowledgeDocument} className="flex flex-wrap items-center gap-3">
                   <input type="hidden" name="id" value={doc.id} />
                   <button
                     type="submit"
-                    disabled={!canAcknowledge}
-                    className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900 disabled:cursor-not-allowed disabled:opacity-50"
+                    disabled={signaturePending}
+                    className="rounded-card border border-brand-700 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-700 hover:text-text-inverse disabled:cursor-not-allowed disabled:border-border disabled:text-text-primary/40 disabled:hover:bg-transparent"
                   >
-                    I have read and accept this
+                    I have read and accept this document
                   </button>
-                  <span className={signaturePending ? "text-xs text-warning" : "text-xs text-text-primary/60"}>
-                    {signaturePending
-                      ? "Sign the document above to enable acknowledgement and download."
-                      : "Please read the document before acknowledging."}
+                  <span className={`text-xs ${signaturePending ? "text-warning" : "text-text-primary/60"}`}>
+                    {signaturePending ? "Sign above first." : "Please read the full document before accepting."}
                   </span>
                 </form>
               )}

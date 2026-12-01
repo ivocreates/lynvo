@@ -76,10 +76,35 @@ export type StaffDocument = {
   effective_to: string | null;
   acknowledged_at: string | null;
   signature_required: boolean;
+  signature_mode: SignatureMode;
   recipient_signature_url: string | null;
   recipient_signed_at: string | null;
+  recipient_signature_method: SignatureMethod | null;
+  recipient_signature_name: string | null;
+  recipient_signature_ip: string | null;
   created_at: string;
 };
+
+/** How the recipient may sign (migration 0005). Only used when signature_required. */
+export const SIGNATURE_MODES = ["esign", "upload", "any"] as const;
+export type SignatureMode = (typeof SIGNATURE_MODES)[number];
+export type SignatureMethod = "upload" | "draw" | "type";
+
+/** Options the admin picks from; "none" maps to signature_required = false. */
+export const SIGNATURE_OPTIONS: { value: SignatureMode | "none"; label: string; description: string }[] = [
+  { value: "none", label: "No signature", description: "The recipient only reads and acknowledges the document." },
+  { value: "esign", label: "E-sign on screen", description: "Draw or type a signature, confirm full name and consent. Time and IP are recorded." },
+  { value: "upload", label: "Upload signature", description: "The recipient uploads a photo or scan of their handwritten signature (PNG or JPG)." },
+  { value: "any", label: "Signer chooses", description: "The recipient can either e-sign on screen or upload an image." },
+];
+
+export const SIGNATURE_METHOD_LABELS: Record<SignatureMethod, string> = {
+  upload: "uploaded signature image",
+  draw: "e-signed (drawn)",
+  type: "e-signed (typed)",
+};
+
+export const isSignatureMode = (value: string): value is SignatureMode => (SIGNATURE_MODES as readonly string[]).includes(value);
 
 export type Recipient = {
   display_name: string | null;

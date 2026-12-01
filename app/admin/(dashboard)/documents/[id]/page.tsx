@@ -5,7 +5,7 @@ import { createClient } from "@/lib/db/server";
 import PageHeader from "@/components/admin/page-header";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
 import DocumentForm from "@/components/admin/document-form";
-import { applyPlaceholders, type Recipient, type StaffDocument } from "@/lib/documents";
+import { applyPlaceholders, SIGNATURE_METHOD_LABELS, SIGNATURE_OPTIONS, type Recipient, type StaffDocument } from "@/lib/documents";
 import { updateDocument, setDocumentStatus, deleteDocument } from "../actions";
 
 export default async function EditDocumentPage({
@@ -113,13 +113,31 @@ export default async function EditDocumentPage({
         </p>
       )}
 
-      {doc.signature_required && (
-        <p className="mb-6 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
-          {doc.recipient_signed_at
-            ? `Recipient signature uploaded on ${new Date(doc.recipient_signed_at).toLocaleString()}.`
-            : "Awaiting the recipient signature. The document remains unavailable for download."}
-        </p>
-      )}
+      {doc.signature_required &&
+        (doc.recipient_signed_at ? (
+          <div className="mb-6 flex flex-wrap items-center gap-4 rounded-card border border-success/30 bg-success/5 px-4 py-3 text-sm">
+            {doc.recipient_signature_url && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={doc.recipient_signature_url} alt="Recipient signature" className="h-10 w-auto max-w-[160px] rounded bg-white object-contain p-1" />
+            )}
+            <div className="min-w-0 text-success">
+              <p className="font-medium">
+                Signed on {new Date(doc.recipient_signed_at).toLocaleString()}
+                {doc.recipient_signature_method ? ` · ${SIGNATURE_METHOD_LABELS[doc.recipient_signature_method]}` : ""}
+              </p>
+              <p className="text-xs text-text-primary/65">
+                {[doc.recipient_signature_name && `Confirmed name: ${doc.recipient_signature_name}`, doc.recipient_signature_ip && `IP ${doc.recipient_signature_ip}`]
+                  .filter(Boolean)
+                  .join(" · ") || "No audit details recorded (signed before e-sign was added)."}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p className="mb-6 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
+            Awaiting the recipient&apos;s signature ({SIGNATURE_OPTIONS.find((option) => option.value === (doc.signature_mode ?? "any"))?.label.toLowerCase()}).
+            Download stays locked until they sign.
+          </p>
+        ))}
 
       <DocumentForm doc={doc} people={people} action={updateDocument} submitLabel="Save changes" />
     </div>
