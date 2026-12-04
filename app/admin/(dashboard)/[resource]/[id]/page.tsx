@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requireResourceAccess } from "@/lib/admin/resource-guard";
 import { getResource } from "@/lib/admin/resources";
+import { withDynamicOptions } from "@/lib/admin/resource-options";
 import { toFieldValue } from "@/lib/admin/form";
 import PageHeader from "@/components/admin/page-header";
 import ResourceForm from "@/components/admin/resource-form";
@@ -38,7 +39,7 @@ export default async function EditResourcePage({
         stamp={`${resource.label.toUpperCase()} / EDIT`}
         title={String((row as Record<string, unknown>)[resource.titleField] ?? resource.labelSingular)}
       />
-      <ResourceForm resource={resource} values={values} id={params.id} />
+      <ResourceForm resource={await withDynamicOptions(resource)} values={values} id={params.id} />
     </div>
   );
 }

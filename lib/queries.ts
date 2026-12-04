@@ -48,7 +48,30 @@ export type Project = {
   tags: string[] | null;
   image_url: string | null;
   featured: boolean;
+  // migration 0006
+  kind?: string | null;
+  live_url?: string | null;
+  video_url?: string | null;
+  gallery?: string[] | null;
+  client_name?: string | null;
 };
+
+export type Product = {
+  id: string;
+  slug: string;
+  name: string;
+  tagline: string | null;
+  description: string | null;
+  category: string | null;
+  built_for: string | null;
+  product_url: string | null;
+  video_url: string | null;
+  image_url: string | null;
+  gallery: string[] | null;
+  featured: boolean;
+};
+
+export type WorkCategory = { id: string; slug: string; label: string; description: string | null };
 
 export type BlogPost = {
   id: string;
@@ -81,6 +104,7 @@ export type Review = {
   featured: boolean;
   author_role?: string | null;
   rating?: number | null;
+  project_label?: string | null;
 };
 
 export type Stat = {
@@ -139,6 +163,10 @@ export const getServices = (site: PublicSite = "studio") =>
 
 export const getProjects = (site: PublicSite = "studio") =>
   siteSelect<Project>("projects", site, (q) => q.select("*").eq("status", "published").order("created_at", { ascending: false }));
+
+export const getProducts = () => safeSelect<Product>("products", (q) => q.select("*").eq("status", "published").order("order", { ascending: true }));
+
+export const getWorkCategories = () => safeSelect<WorkCategory>("work_categories", (q) => q.select("id, slug, label, description").eq("active", true).order("order", { ascending: true }));
 
 export const getBlogPosts = (site: PublicSite = "studio") =>
   siteSelect<BlogPost>("blog_posts", site, (q) => q.select("*").eq("status", "published").order("published_at", { ascending: false }));

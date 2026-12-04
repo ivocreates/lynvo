@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireResourceAccess } from "@/lib/admin/resource-guard";
 import { getResource } from "@/lib/admin/resources";
+import { withDynamicOptions } from "@/lib/admin/resource-options";
 import PageHeader from "@/components/admin/page-header";
 import ResourceForm from "@/components/admin/resource-form";
 
@@ -27,7 +28,7 @@ export default async function NewResourcePage({ params }: { params: { resource: 
         stamp={`${resource.label.toUpperCase()} / NEW`}
         title={`New ${resource.labelSingular.toLowerCase()}`}
       />
-      <ResourceForm resource={resource} values={defaults} />
+      <ResourceForm resource={await withDynamicOptions(resource)} values={defaults} />
     </div>
   );
 }

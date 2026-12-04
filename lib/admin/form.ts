@@ -62,6 +62,25 @@ function parseField(field: FieldConfig, raw: FormDataEntryValue | null) {
     case "datetime":
       return { value: value ? new Date(value).toISOString() : null };
 
+    case "gallery": {
+      if (!value) return { value: [] };
+      try {
+        const parsed = JSON.parse(value);
+        if (!Array.isArray(parsed)) return { error: "Invalid gallery." };
+        const urls = parsed
+          .filter((entry): entry is string => typeof entry === "string")
+          .filter((entry) => /^\/media\/[\w\-./]+$/.test(entry) || /^https:\/\/[^\s"'<>]+$/.test(entry))
+          .filter((entry) => !entry.includes(".."))
+          .slice(0, 30);
+        return { value: urls };
+      } catch {
+        return { error: "Invalid gallery." };
+      }
+    }
+
+    case "category":
+      return { value: value ? value.slice(0, 80) : null };
+
     case "select": {
       if (!value) return { value: null };
       const allowed = field.options?.some((option) => option.value === value);
@@ -107,6 +126,8 @@ export function toFieldValue(field: FieldConfig, value: unknown): string {
   switch (field.type) {
     case "tags":
       return Array.isArray(value) ? value.join(", ") : "";
+    case "gallery":
+      return Array.isArray(value) ? JSON.stringify(value) : "[]";
     case "json":
       return typeof value === "object" ? JSON.stringify(value, null, 2) : String(value);
     case "datetime": {

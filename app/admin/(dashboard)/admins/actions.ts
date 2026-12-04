@@ -121,9 +121,15 @@ export async function updateStaffDetails(formData: FormData) {
   if (!parsed.success) return;
 
   const db = createClient();
-  const { error } = await db.from("profiles").update(parsed.data).eq("id", id);
+  const jobRole = String(formData.get("job_role") ?? "").trim();
+  const changes: Record<string, unknown> = { ...parsed.data };
+  if (formData.has("job_role")) {
+    const { data: known } = jobRole ? await db.from("job_roles").select("key").eq("key", jobRole).maybeSingle() : { data: null };
+    changes.job_role = known ? jobRole : null;
+  }
+  const { error } = await db.from("profiles").update(changes).eq("id", id);
 
-  if (!error) await recordAudit("update", "profiles", id, { fields: Object.keys(parsed.data) });
+  if (!error) await recordAudit("update", "profiles", id, { fields: Object.keys(changes) });
 
   revalidatePath("/admin/admins");
   revalidatePath("/staff");

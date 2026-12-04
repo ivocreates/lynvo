@@ -3,8 +3,12 @@ import { Plus } from "lucide-react";
 
 const LINKS = [
   { key: "today", href: "/admin/crm/today", label: "Call mode" },
+  { key: "assistant", href: "/admin/crm/assistant", label: "✨ AI assistant" },
   { key: "pipeline", href: "/admin/crm", label: "Pipeline" },
   { key: "leads", href: "/admin/crm/leads", label: "Leads & calls" },
+  { key: "deals", href: "/admin/crm/deals", label: "Deals & projects" },
+  { key: "referrals", href: "/admin/crm/referrals", label: "Referrals" },
+  { key: "calls", href: "/admin/crm/calls", label: "Phone log" },
   { key: "playbook", href: "/admin/crm/playbook", label: "Playbook & scripts" },
   { key: "enquiries", href: "/admin/contacts", label: "Website enquiries" },
 ] as const;
@@ -40,7 +44,7 @@ export default function CrmNav({
         <Link
           href="/admin/crm/leads#add"
           aria-label="Add a lead"
-          className="fixed bottom-5 right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-text-inverse shadow-lg active:scale-95 md:hidden"
+          className="fixed bottom-20 right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-brand-700 text-text-inverse shadow-lg active:scale-95 md:hidden"
         >
           <Plus aria-hidden className="h-6 w-6" />
         </Link>

@@ -43,7 +43,7 @@ export function siteForHost(rawHost: string | null | undefined): SiteKind {
 }
 
 /** Paths that belong to the platform, never to a marketing site. */
-export const PLATFORM_PREFIXES = ["/admin", "/staff", "/client", "/auth", "/login", "/download"];
+export const PLATFORM_PREFIXES = ["/admin", "/staff", "/client", "/auth", "/login", "/download", "/sign"];
 
 export const isPlatformPath = (pathname: string) =>
   PLATFORM_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -56,4 +56,4 @@ export const isSharedPath = (pathname: string) =>
   pathname === "/sitemap.xml" ||
   pathname === "/favicon.ico" ||
   pathname === "/llm.txt" ||
-  /\.[a-z0-9]{2,5}$/i.test(pathname);
+  /\.([a-z0-9]{2,5}|webmanifest)$/i.test(pathname);

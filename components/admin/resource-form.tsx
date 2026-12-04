@@ -6,6 +6,7 @@ import { saveResource, type ResourceState } from "@/app/admin/(dashboard)/[resou
 import type { FieldConfig, ResourceConfig } from "@/lib/admin/resources";
 import SubmitButton from "./submit-button";
 import ImageField from "./image-field";
+import GalleryField from "./gallery-field";
 import MarkdownEditor from "./markdown-editor";
 
 const initialState: ResourceState = { ok: false, message: "" };
@@ -23,6 +24,37 @@ function Field({
     "mt-1 w-full rounded-card border bg-surface px-3 py-2 text-sm focus:outline-none focus:border-brand-700";
   const border = error ? "border-error" : "border-border";
   const describedBy = error ? `${field.name}-error` : field.help ? `${field.name}-help` : undefined;
+
+  if (field.type === "gallery") {
+    return <GalleryField name={field.name} label={field.label} defaultValue={defaultValue} help={field.help} />;
+  }
+
+  if (field.type === "category") {
+    return (
+      <div>
+        <label htmlFor={field.name} className="block text-sm font-medium text-ink-900">
+          {field.label}
+          {field.required && <span className="text-error"> *</span>}
+        </label>
+        <input id={field.name} name={field.name} list={`${field.name}-options`} defaultValue={defaultValue} aria-describedby={describedBy} className={`${base} ${border}`} />
+        <datalist id={`${field.name}-options`}>
+          {field.options?.map((option) => (
+            <option key={option.value} value={option.label} />
+          ))}
+        </datalist>
+        {field.help && !error && (
+          <p id={`${field.name}-help`} className="mt-1 text-xs text-text-primary/60">
+            {field.help}
+          </p>
+        )}
+        {error && (
+          <p id={`${field.name}-error`} className="mt-1 text-xs text-error">
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
 
   if (field.type === "image") {
     return (

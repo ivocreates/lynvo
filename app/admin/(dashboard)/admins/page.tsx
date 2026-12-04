@@ -16,6 +16,7 @@ const LABEL_CLASS = "block text-xs uppercase tracking-[0.18em] text-text-primary
 
 const BASE_COLUMNS =
   "id, email, display_name, role, is_active, title, department, phone, employment_type, joined_on, ends_on, manager_id, created_at, avatar_url, bio, skills";
+const JOB_COLUMN = ", job_role";
 const WEBSITE_COLUMNS = ", show_on_website, website_order, public_title, social_links";
 
 export default async function PeoplePage({ searchParams }: { searchParams: { saved?: string; error?: string } }) {
@@ -25,7 +26,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: { sav
   const canPublish = hasRole(actor, "admin") || (await can(actor, "website"));
 
   const db = createClient();
-  let { data, error: websiteError } = await db.from("profiles").select(BASE_COLUMNS + WEBSITE_COLUMNS).order("created_at", { ascending: true });
+  let { data, error: websiteError } = await db.from("profiles").select(BASE_COLUMNS + WEBSITE_COLUMNS + JOB_COLUMN).order("created_at", { ascending: true });
+  if (websiteError) ({ data, error: websiteError } = await db.from("profiles").select(BASE_COLUMNS + WEBSITE_COLUMNS).order("created_at", { ascending: true }));
+  const { data: jobRoleRows } = await db.from("job_roles").select("key, label").eq("active", true).order("order");
+  const jobRoles = (jobRoleRows ?? []) as { key: string; label: string }[];
   // Before migration 0004 the website columns don't exist; still list everyone.
   if (websiteError) ({ data } = await db.from("profiles").select(BASE_COLUMNS).order("created_at", { ascending: true }));
 
@@ -162,6 +166,22 @@ export default async function PeoplePage({ searchParams }: { searchParams: { sav
                         </option>
                       ))}
                     </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`job-${person.id}`} className={LABEL_CLASS}>
+                      Job role
+                    </label>
+                    <select id={`job-${person.id}`} name="job_role" defaultValue={person.job_role ?? ""} className={FIELD_CLASS}>
+                      <option value="">Not set (general workspace)</option>
+                      {jobRoles.map((jobRole) => (
+                        <option key={jobRole.key} value={jobRole.key}>
+                          {jobRole.label}
+                        </option>
+                      ))}
+                    </select>
+                    <Link href="/admin/job-roles" className="mt-1 inline-block text-xs text-brand-700 underline">
+                      Edit job roles
+                    </Link>
                   </div>
                   <div>
                     <label htmlFor={`manager-${person.id}`} className={LABEL_CLASS}>

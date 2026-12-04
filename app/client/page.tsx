@@ -297,7 +297,7 @@ export default async function ClientOverviewPage() {
         <p className="mt-2 max-w-2xl text-sm leading-6 text-text-primary/75">
           Your review will appear publicly after our team approves it.
         </p>
-        <ReviewForm action={submitReview} />
+        <ReviewForm action={submitReview} projects={engagements.map((engagement) => engagement.title)} />
       </section>
     </div>
   );

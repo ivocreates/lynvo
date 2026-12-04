@@ -25,10 +25,15 @@ export default async function ReviewsPage() {
       <div className="mt-10 grid gap-6 sm:grid-cols-2">
         {reviews.length > 0 ? (
           reviews.map((review) => (
-            <ArchiveCard key={review.id} title={review.author_name} meta="REVIEW">
+            <ArchiveCard key={review.id} title={review.author_name} meta={review.project_label ? `REVIEW · ${review.project_label.toUpperCase()}` : "REVIEW"}>
+              {review.rating ? (
+                <p className="mb-2 text-lg leading-none text-warning" aria-label={`${review.rating} out of 5 stars`}>
+                  {"★".repeat(review.rating)}
+                  <span className="text-border">{"★".repeat(5 - review.rating)}</span>
+                </p>
+              ) : null}
               <p>{review.content}</p>
               {review.author_role && <p className="mt-3 text-xs uppercase tracking-[0.18em] text-text-primary/60">{review.author_role}</p>}
-              {review.rating && <p className="mt-2 text-brand-700">{"★".repeat(review.rating)}</p>}
             </ArchiveCard>
           ))
         ) : (

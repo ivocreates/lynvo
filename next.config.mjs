@@ -16,6 +16,11 @@ const contentSecurityPolicy = [
   "img-src 'self' blob: data: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://cloudflareinsights.com",
+  // Portfolio and product video demos (components/work/work-media.tsx).
+  "frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com",
+  "media-src 'self' blob: https:",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "frame-ancestors 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -30,7 +35,8 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    // geolocation=(self): letter signers may share where they signed (app/sign).
+    value: "camera=(), microphone=(), geolocation=(self), interest-cohort=()",
   },
   { key: "X-DNS-Prefetch-Control", value: "off" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },

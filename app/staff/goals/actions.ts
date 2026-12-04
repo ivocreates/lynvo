@@ -61,6 +61,7 @@ export async function createGoal(formData: FormData) {
   await db.from("staff_goals").insert({ ...parsed.data, created_by: actor.id });
 
   revalidatePath("/staff/goals");
+  revalidatePath("/staff/tasks");
 }
 
 /** Owners update their own progress; managers may also change the status. */
@@ -87,6 +88,7 @@ export async function updateGoalProgress(formData: FormData) {
   await query;
 
   revalidatePath("/staff/goals");
+  revalidatePath("/staff/tasks");
 }
 
 export async function deleteGoal(formData: FormData) {
@@ -99,4 +101,5 @@ export async function deleteGoal(formData: FormData) {
   await db.from("staff_goals").delete().eq("id", id);
 
   revalidatePath("/staff/goals");
+  revalidatePath("/staff/tasks");
 }

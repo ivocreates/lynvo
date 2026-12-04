@@ -29,6 +29,7 @@ import {
   type PlacementKind,
 } from "@/lib/letters";
 import { uploadLetterAsset } from "@/app/admin/(dashboard)/letters/actions";
+import { removeSignatureBackground } from "@/lib/signature-image";
 
 const FIELD =
   "mt-1 w-full rounded-card border border-border bg-surface px-3 py-2.5 text-base focus:border-brand-700 focus:outline-none sm:text-sm";
@@ -76,6 +77,8 @@ export default function LetterEditor({
   const [selected, setSelected] = useState<string | null>(null);
   const [tab, setTab] = useState<"write" | "sign">("write");
   const [uploading, setUploading] = useState(false);
+  // Phone photos of a signature on paper: keep only the ink.
+  const [cleanUploads, setCleanUploads] = useState(true);
   const [message, setMessage] = useState("");
   const [extraAssets, setExtraAssets] = useState<LetterAsset[]>([]);
   const [dirty, setDirty] = useState(false);
@@ -230,21 +233,35 @@ export default function LetterEditor({
       setMessage("Use a PNG (ideally with a transparent background), JPG or WebP image.");
       return;
     }
-    if (file.size > 3 * 1024 * 1024) {
-      setMessage("That image is over 3 MB. Crop or compress it first.");
+    if (file.size > 12 * 1024 * 1024) {
+      setMessage("That image is over 12 MB. Crop or compress it first.");
       return;
     }
     setUploading(true);
     setMessage("");
+    const kindGuess: PlacementKind = /stamp|seal/i.test(file.name) ? "stamp" : "signature";
+    let prepared: File = file;
+    if (cleanUploads) {
+      try {
+        prepared = await removeSignatureBackground(file, { strength: kindGuess === "stamp" ? 0.35 : 0.5 });
+      } catch (error) {
+        setMessage(error instanceof Error ? `${error.message} Uploaded as it is.` : "Uploaded as it is.");
+      }
+    }
+    if (prepared.size > 3 * 1024 * 1024) {
+      setUploading(false);
+      setMessage("That image is over 3 MB. Crop or compress it first.");
+      return;
+    }
     const data = new FormData();
-    data.append("file", file);
+    data.append("file", prepared);
     try {
       const result = await uploadLetterAsset(data);
       if (!result.ok || !result.url) {
         setMessage(result.message);
         return;
       }
-      const kind: PlacementKind = /stamp|seal/i.test(file.name) ? "stamp" : "signature";
+      const kind = kindGuess;
       const asset: LetterAsset = { key: result.url, kind, label: kind === "stamp" ? "Uploaded stamp" : "Uploaded signature", src: result.url, width: kind === "stamp" ? 32 : 45 };
       setExtraAssets((current) => [...current, asset]);
       addPlacement(asset, at);
@@ -615,8 +632,12 @@ export default function LetterEditor({
                 className="flex shrink-0 items-center gap-2 rounded-card border border-dashed border-brand-700/60 px-3 py-1.5 text-xs font-medium text-brand-700 hover:bg-brand-700/5 disabled:opacity-60"
               >
                 {uploading ? <Loader2 aria-hidden className="h-4 w-4 animate-spin" /> : <Upload aria-hidden className="h-4 w-4" />}
-                {uploading ? "Uploading…" : "Upload signature / stamp"}
+                {uploading ? (cleanUploads ? "Cleaning & uploading…" : "Uploading…") : "Upload signature / stamp"}
               </button>
+              <label className="flex shrink-0 items-center gap-1.5 text-xs text-text-primary/70" title="Makes the paper transparent so only the ink sits on the letter">
+                <input type="checkbox" checked={cleanUploads} onChange={(event) => setCleanUploads(event.target.checked)} className="h-3.5 w-3.5 accent-brand-700" />
+                Remove background
+              </label>
               <input
                 ref={fileRef}
                 type="file"

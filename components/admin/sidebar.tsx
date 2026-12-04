@@ -42,6 +42,15 @@ import {
   CalendarCheck,
   Mail,
   Zap,
+  Sparkles,
+  Handshake,
+  Gift,
+  Phone,
+  CalendarDays,
+  BadgeIndianRupee,
+  Tags,
+  Boxes,
+  Contact,
 } from "lucide-react";
 import { ROLE_RANK, type Role } from "@/lib/roles";
 import type { Permission } from "@/lib/permissions";
@@ -55,6 +64,7 @@ const STANDALONE: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/letters", label: "Letters", icon: Mail, permission: "letters" },
   { href: "/admin/crm/today", label: "Call mode", icon: Zap, permission: "crm" },
+  { href: "/staff/calendar", label: "Company calendar", icon: CalendarDays },
 ];
 
 const GROUPS: NavGroup[] = [
@@ -64,7 +74,11 @@ const GROUPS: NavGroup[] = [
     icon: Megaphone,
     items: [
       { href: "/admin/crm", label: "Pipeline", icon: KanbanSquare, permission: "crm" },
+      { href: "/admin/crm/assistant", label: "AI assistant", icon: Sparkles, permission: "crm" },
       { href: "/admin/crm/leads", label: "Leads & calls", icon: PhoneCall, permission: "crm" },
+      { href: "/admin/crm/deals", label: "Deals & projects", icon: Handshake, permission: "crm" },
+      { href: "/admin/crm/referrals", label: "Referrals", icon: Gift, permission: "crm" },
+      { href: "/admin/crm/calls", label: "Phone log", icon: Phone, permission: "crm" },
       { href: "/admin/crm/playbook", label: "Playbook & scripts", icon: BookOpen, permission: "crm" },
       { href: "/admin/contacts", label: "Website enquiries", icon: Inbox, permission: "crm" },
     ],
@@ -106,6 +120,8 @@ const GROUPS: NavGroup[] = [
     icon: Globe,
     items: [
       { href: "/admin/projects", label: "Work / portfolio", icon: FolderKanban, permission: "website" },
+      { href: "/admin/work-categories", label: "Work categories", icon: Tags, permission: "website" },
+      { href: "/admin/products", label: "Our products", icon: Boxes, permission: "website" },
       { href: "/admin/services", label: "Services", icon: Wrench, permission: "website" },
       { href: "/admin/blog", label: "Blog", icon: FileText, permission: "website" },
       { href: "/admin/team", label: "Team page (non-staff)", icon: Users, permission: "website" },
@@ -123,11 +139,14 @@ const GROUPS: NavGroup[] = [
     label: "Team & HR",
     icon: FileSignature,
     items: [
-      { href: "/admin/tasks", label: "Tasks", icon: ListChecks, minRole: "junior_partner" },
+      { href: "/staff/team", label: "Team board (weekly)", icon: KanbanSquare, minRole: "junior_partner" },
+      { href: "/admin/tasks", label: "All tasks", icon: ListChecks, minRole: "junior_partner" },
+      { href: "/admin/payroll", label: "Team pay", icon: BadgeIndianRupee, permission: "accounts" },
       { href: "/admin/meetings", label: "Meetings", icon: CalendarClock, minRole: "junior_partner" },
       { href: "/admin/documents", label: "HR documents", icon: FileSignature, minRole: "junior_partner" },
       { href: "/admin/certificates", label: "Certificates", icon: Award, minRole: "junior_partner" },
       { href: "/admin/admins", label: "People & team page", icon: ShieldCheck, minRole: "junior_partner" },
+      { href: "/admin/job-roles", label: "Job roles", icon: Contact, minRole: "admin" },
       { href: "/admin/access", label: "Access & permissions", icon: KeyRound, minRole: "admin" },
     ],
   },

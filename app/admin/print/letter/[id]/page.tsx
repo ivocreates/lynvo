@@ -7,6 +7,8 @@ import { getBillingSettings } from "@/lib/admin/billing-settings";
 import { sanitizePlacements, SHEET } from "@/lib/letters";
 import PrintButton from "@/components/admin/print-button";
 import LetterSheet from "@/components/letters/letter-sheet";
+import { SignatureRecord } from "@/components/letters/esign-panel";
+import { letterFingerprint, type SignatureRequest } from "@/lib/esign";
 
 export const metadata: Metadata = { title: "Letter", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -30,9 +32,15 @@ export default async function LetterPrintPage({ params }: { params: { id: string
   await requirePermission("letters");
 
   const db = createClient();
-  const [{ data }, settings] = await Promise.all([db.from("letters").select("*").eq("id", params.id).maybeSingle(), getBillingSettings()]);
+  const [{ data }, settings, { data: signedRows }] = await Promise.all([
+    db.from("letters").select("*").eq("id", params.id).maybeSingle(),
+    getBillingSettings(),
+    db.from("signature_requests").select("*").eq("letter_id", params.id).eq("status", "signed").order("signed_at"),
+  ]);
   if (!data) notFound();
   const row = data as Record<string, unknown>;
+  const signed = (signedRows ?? []) as SignatureRequest[];
+  const currentHash = signed.length ? await letterFingerprint(row) : null;
 
   const letter = {
     title: String(row.title ?? ""),
@@ -62,6 +70,26 @@ export default async function LetterPrintPage({ params }: { params: { id: string
           <LetterSheet letter={letter} settings={settings} placements={sanitizePlacements(row.placements)} />
         </div>
       </div>
+      {signed.length > 0 && (
+        <section className="mx-auto mt-6 max-w-[210mm] bg-white p-[18mm] shadow-md print:mt-0 print:break-before-page print:shadow-none">
+          <p className="section-stamp">SIGNATURE CERTIFICATE</p>
+          <h2 className="mt-2 font-display text-xl font-semibold text-ink-900">{letter.title}</h2>
+          <p className="mt-1 text-xs text-text-primary/60">
+            {letter.reference ? `${letter.reference} · ` : ""}Electronic signatures recorded through the LYNVO platform. Each signer confirmed their email
+            address with a one-time code sent to it, confirmed their phone number, and agreed to sign electronically.
+          </p>
+          {signed.map((request) => (
+            <div key={request.id} className="mt-6 grid gap-4 border-t border-border pt-4 sm:grid-cols-[1fr_12rem]">
+              <SignatureRecord request={request} currentHash={currentHash} />
+              {request.signature_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={request.signature_url} alt={`Signature of ${request.signed_name ?? request.signer_name}`} className="max-h-24 w-auto object-contain" />
+              )}
+            </div>
+          ))}
+          {currentHash && <p className="mt-6 break-all font-mono text-[10px] text-text-primary/50">Letter fingerprint (SHA-256): {currentHash}</p>}
+        </section>
+      )}
     </div>
   );
 }

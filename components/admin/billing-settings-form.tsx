@@ -47,7 +47,7 @@ export default function BillingSettingsForm({
                   />
                 ) : setting.type === "image" ? (
                   <div className="mt-1">
-                    <ImageSettingField id={setting.key} name={setting.key} defaultValue={values[setting.key] ?? ""} />
+                    <ImageSettingField id={setting.key} name={setting.key} defaultValue={values[setting.key] ?? ""} clean={/signature|stamp/.test(setting.key)} />
                   </div>
                 ) : (
                   <input

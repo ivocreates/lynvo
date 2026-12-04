@@ -28,6 +28,13 @@ export default function MobileShell({
 
   useEffect(() => setOpen(false), [pathname]);
 
+  // The phone tab bar's "More" button opens this menu.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener("lynvo:open-menu", show);
+    return () => window.removeEventListener("lynvo:open-menu", show);
+  }, []);
+
   useEffect(() => {
     if (!open) return;
     const previous = document.body.style.overflow;

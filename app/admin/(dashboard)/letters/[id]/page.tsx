@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requirePermission } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
-import { letterAssets, sanitizePlacements, type Letter } from "@/lib/letters";
+import { SIGNOFF_MARKER, letterAssets, sanitizePlacements, type Letter } from "@/lib/letters";
+import { letterFingerprint, type SignatureRequest } from "@/lib/esign";
+import EsignPanel from "@/components/letters/esign-panel";
 import LetterEditor from "@/components/letters/letter-editor";
 import Flash, { errorText } from "@/components/admin/flash";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
@@ -14,12 +16,16 @@ export default async function EditLetterPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { saved?: string; copied?: string; error?: string };
+  searchParams: { saved?: string; copied?: string; error?: string; esign?: string };
 }) {
   await requirePermission("letters");
 
   const db = createClient();
-  const [{ data }, settings] = await Promise.all([db.from("letters").select("*").eq("id", params.id).maybeSingle(), getBillingSettings()]);
+  const [{ data }, settings, { data: requestRows }] = await Promise.all([
+    db.from("letters").select("*").eq("id", params.id).maybeSingle(),
+    getBillingSettings(),
+    db.from("signature_requests").select("*").eq("letter_id", params.id).order("created_at", { ascending: false }),
+  ]);
   if (!data) notFound();
 
   const row = data as Record<string, unknown>;
@@ -35,6 +41,9 @@ export default async function EditLetterPage({
     show_letterhead: row.show_letterhead !== false && row.show_letterhead !== 0,
     status: row.status === "final" ? "final" : "draft",
   };
+
+  const signatureAreas = letter.body.split(String.fromCharCode(10)).filter((line) => SIGNOFF_MARKER.test(line.trim())).length;
+  const currentHash = await letterFingerprint(row);
 
   return (
     <div>
@@ -67,11 +76,21 @@ export default async function EditLetterPage({
       </div>
 
       <Flash
-        success={searchParams.saved ? "Saved." : searchParams.copied ? "Copied. You're editing the new copy." : null}
+        success={
+          searchParams.esign === "sent"
+            ? "Signing link emailed."
+            : searchParams.saved
+              ? "Saved."
+              : searchParams.copied
+                ? "Copied. You're editing the new copy."
+                : null
+        }
         error={errorText(searchParams.error)}
       />
 
       <LetterEditor letter={letter} settings={settings} assets={letterAssets(settings)} action={saveLetter} />
+
+      <EsignPanel letterId={letter.id} requests={(requestRows ?? []) as SignatureRequest[]} areas={signatureAreas} currentHash={currentHash} />
     </div>
   );
 }

@@ -60,7 +60,14 @@ export const TABLES: Record<string, TableMeta> = {
       "show_on_website": "bool",
       "website_order": "int",
       "public_title": "text",
-      "social_links": "json"
+      "social_links": "json",
+      "job_role": "text",
+      "pay_type": "text",
+      "pay_amount": "num",
+      "commission_rate": "num",
+      "pay_day": "int",
+      "pay_notes": "text",
+      "calendar_token": "text"
     },
     "relations": {
       "manager_id": "profiles",
@@ -104,7 +111,12 @@ export const TABLES: Record<string, TableMeta> = {
       "seo_description": "text",
       "created_at": "text",
       "updated_at": "text",
-      "site": "text"
+      "site": "text",
+      "kind": "text",
+      "live_url": "text",
+      "video_url": "text",
+      "gallery": "json",
+      "client_name": "text"
     },
     "relations": {},
     "pk": [
@@ -547,7 +559,13 @@ export const TABLES: Record<string, TableMeta> = {
       "contact_id": "text",
       "created_by": "text",
       "created_at": "text",
-      "updated_at": "text"
+      "updated_at": "text",
+      "deal_value": "num",
+      "advance_percent": "num",
+      "advance_received_at": "text",
+      "project_stage": "text",
+      "commission_amount": "num",
+      "meeting_at": "text"
     },
     "relations": {
       "owner_id": "profiles",
@@ -570,7 +588,12 @@ export const TABLES: Record<string, TableMeta> = {
       "duration_minutes": "int",
       "follow_up_on": "text",
       "created_by": "text",
-      "created_at": "text"
+      "created_at": "text",
+      "direction": "text",
+      "duration_seconds": "int",
+      "recording_url": "text",
+      "provider": "text",
+      "provider_call_id": "text"
     },
     "relations": {
       "lead_id": "crm_leads",
@@ -739,7 +762,8 @@ export const TABLES: Record<string, TableMeta> = {
       "featured": "bool",
       "created_at": "text",
       "updated_at": "text",
-      "client_id": "text"
+      "client_id": "text",
+      "project_label": "text"
     },
     "relations": {
       "client_id": "clients"
@@ -864,7 +888,10 @@ export const TABLES: Record<string, TableMeta> = {
       "status": "text",
       "created_by": "text",
       "created_at": "text",
-      "updated_at": "text"
+      "updated_at": "text",
+      "period": "text",
+      "week_of": "text",
+      "auto_metric": "text"
     },
     "relations": {
       "owner_id": "profiles",
@@ -926,7 +953,10 @@ export const TABLES: Record<string, TableMeta> = {
       "reviewed_by": "text",
       "review_note": "text",
       "created_at": "text",
-      "updated_at": "text"
+      "updated_at": "text",
+      "kind": "text",
+      "week_of": "text",
+      "link": "text"
     },
     "relations": {
       "assignee_id": "profiles",
@@ -963,6 +993,217 @@ export const TABLES: Record<string, TableMeta> = {
       "social_links": "json",
       "image_url": "text",
       "is_active": "bool",
+      "order": "int",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {},
+    "pk": [
+      "id"
+    ]
+  },
+  // Added by migrations/0006_company_os.sql.
+  "job_roles": {
+    "columns": {
+      "key": "text",
+      "label": "text",
+      "description": "text",
+      "workspace": "text",
+      "order": "int",
+      "active": "bool",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {},
+    "pk": [
+      "key"
+    ]
+  },
+  "crm_referrals": {
+    "columns": {
+      "id": "text",
+      "referrer_name": "text",
+      "referrer_contact": "text",
+      "referrer_type": "text",
+      "referrer_client_id": "text",
+      "prospect_name": "text",
+      "prospect_contact": "text",
+      "job": "text",
+      "notes": "text",
+      "value": "num",
+      "status": "text",
+      "reward_note": "text",
+      "lead_id": "text",
+      "created_by": "text",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {
+      "referrer_client_id": "clients",
+      "lead_id": "crm_leads",
+      "created_by": "profiles"
+    },
+    "pk": [
+      "id"
+    ]
+  },
+  "telephony_calls": {
+    "columns": {
+      "id": "text",
+      "provider": "text",
+      "provider_call_id": "text",
+      "direction": "text",
+      "from_number": "text",
+      "to_number": "text",
+      "status": "text",
+      "started_at": "text",
+      "duration_seconds": "int",
+      "recording_url": "text",
+      "agent_id": "text",
+      "lead_id": "text",
+      "activity_id": "text",
+      "created_at": "text"
+    },
+    "relations": {
+      "agent_id": "profiles",
+      "lead_id": "crm_leads",
+      "activity_id": "crm_activities"
+    },
+    "pk": [
+      "id"
+    ]
+  },
+  "payroll_entries": {
+    "columns": {
+      "id": "text",
+      "user_id": "text",
+      "period": "text",
+      "kind": "text",
+      "label": "text",
+      "amount": "num",
+      "currency": "text",
+      "status": "text",
+      "pay_date": "text",
+      "paid_at": "text",
+      "reference": "text",
+      "notes": "text",
+      "lead_id": "text",
+      "created_by": "text",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {
+      "user_id": "profiles",
+      "lead_id": "crm_leads",
+      "created_by": "profiles"
+    },
+    "pk": [
+      "id"
+    ]
+  },
+  "calendar_events": {
+    "columns": {
+      "id": "text",
+      "title": "text",
+      "description": "text",
+      "kind": "text",
+      "starts_at": "text",
+      "ends_at": "text",
+      "all_day": "bool",
+      "location": "text",
+      "meeting_url": "text",
+      "audience": "text",
+      "attendee_ids": "json",
+      "lead_id": "text",
+      "client_id": "text",
+      "created_by": "text",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {
+      "lead_id": "crm_leads",
+      "client_id": "clients",
+      "created_by": "profiles"
+    },
+    "pk": [
+      "id"
+    ]
+  },
+  "signature_requests": {
+    "columns": {
+      "id": "text",
+      "letter_id": "text",
+      "signer_name": "text",
+      "signer_email": "text",
+      "signer_phone": "text",
+      "signer_title": "text",
+      "anchor": "int",
+      "token_hash": "text",
+      "status": "text",
+      "otp_hash": "text",
+      "otp_expires_at": "text",
+      "otp_attempts": "int",
+      "otp_sent_count": "int",
+      "email_verified_at": "text",
+      "signature_url": "text",
+      "signature_method": "text",
+      "signed_name": "text",
+      "signed_at": "text",
+      "signed_ip": "text",
+      "signed_user_agent": "text",
+      "geo_lat": "num",
+      "geo_lng": "num",
+      "geo_accuracy": "num",
+      "geo_status": "text",
+      "ip_city": "text",
+      "ip_country": "text",
+        "document_hash": "text",
+      "decline_reason": "text",
+      "viewed_at": "text",
+      "expires_at": "text",
+      "created_by": "text",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {
+      "letter_id": "letters",
+      "created_by": "profiles"
+    },
+    "pk": [
+      "id"
+    ]
+  },
+  "work_categories": {
+    "columns": {
+      "id": "text",
+      "slug": "text",
+      "label": "text",
+      "description": "text",
+      "order": "int",
+      "active": "bool",
+      "created_at": "text",
+      "updated_at": "text"
+    },
+    "relations": {},
+    "pk": [
+      "id"
+    ]
+  },
+  "products": {
+    "columns": {
+      "id": "text",
+      "slug": "text",
+      "name": "text",
+      "tagline": "text",
+      "description": "text",
+      "category": "text",
+      "built_for": "text",
+      "product_url": "text",
+      "video_url": "text",
+      "image_url": "text",
+      "gallery": "json",
+      "status": "text",
+      "featured": "bool",
       "order": "int",
       "created_at": "text",
       "updated_at": "text"

@@ -50,6 +50,53 @@ export async function refreshDocumentPayments(system: Executor, documentId: unkn
   await system.from("billing_documents").update({ amount_paid: paid, status }).eq("id", documentId);
 }
 
+/** Stages at which work has started and the lead owner has earned commission. */
+const COMMISSION_STAGES = ["advance_received", "in_progress", "completed"];
+
+/**
+ * Keeps the lead owner's commission entry in step with the deal: created once
+ * the advance is in, re-priced while still unpaid, cancelled if the deal falls
+ * through. Paid entries are never touched.
+ */
+export async function syncCommission(system: Executor, lead: Row) {
+  const ownerId = lead.owner_id ? String(lead.owner_id) : null;
+  const { data: existingRows } = await system.from("payroll_entries").select("*").eq("lead_id", lead.id).eq("kind", "commission");
+  const existing = ((existingRows ?? []) as Row[]).find((row) => row.user_id === ownerId) ?? null;
+  const open = (row: Row | null) => row && ["pending", "scheduled", "on_hold"].includes(String(row.status));
+
+  // Commission moved to a different owner, or the deal was cancelled: release unpaid entries.
+  for (const row of (existingRows ?? []) as Row[]) {
+    if (open(row) && (row.user_id !== ownerId || lead.project_stage === "cancelled")) {
+      await system.from("payroll_entries").update({ status: "cancelled", notes: `${row.notes ?? ""}\nCancelled automatically: deal ${lead.project_stage === "cancelled" ? "cancelled" : "re-assigned"}.`.trim() }).eq("id", row.id);
+    }
+  }
+  if (!ownerId || !COMMISSION_STAGES.includes(String(lead.project_stage ?? ""))) return;
+
+  const { data: owner } = await system.from("profiles").select("pay_type, commission_rate").eq("id", ownerId).maybeSingle();
+  const rate = Number((owner as Row | null)?.commission_rate ?? 0);
+  const value = Number(lead.deal_value ?? 0);
+  if (!owner || !["commission", "salary_commission"].includes(String((owner as Row).pay_type)) || rate <= 0 || value <= 0) return;
+
+  const amount = Math.round(value * rate) / 100;
+  await system.from("crm_leads").update({ commission_amount: amount }).eq("id", lead.id);
+  if (existing && String(existing.status) === "paid") return;
+  if (existing) {
+    await system.from("payroll_entries").update({ amount, status: existing.status === "cancelled" ? "pending" : existing.status, label: `Commission · ${lead.company}` }).eq("id", existing.id);
+    return;
+  }
+  await system.from("payroll_entries").insert({
+    user_id: ownerId,
+    period: now().slice(0, 7),
+    kind: "commission",
+    label: `Commission · ${lead.company}`,
+    amount,
+    currency: lead.currency ?? "INR",
+    status: "pending",
+    lead_id: lead.id,
+    notes: `${rate}% of ${value} deal value. Added automatically when the advance was received.`,
+  });
+}
+
 export const HOOKS: Record<string, TableHooks> = {
   profiles: {
     async beforeUpdate(system, ctx, old, next) {
@@ -60,6 +107,9 @@ export const HOOKS: Record<string, TableHooks> = {
       if (!ctx.bypass) {
         next.id = old.id;
         next.email = old.email;
+        // Pay setup belongs to admins / accounts; job role to managers. Nobody edits their own.
+        if (!hasPermission(ctx, "accounts")) keep(old, next, ["pay_type", "pay_amount", "commission_rate", "pay_day", "pay_notes"]);
+        if (!isManager(ctx)) keep(old, next, ["job_role"]);
       }
       if (old.role === "super_admin" && (next.role !== "super_admin" || next.is_active === false)) {
         const { count } = await system.from("profiles").select("id", { count: "exact", head: true }).eq("role", "super_admin").eq("is_active", true);
@@ -198,6 +248,20 @@ export const HOOKS: Record<string, TableHooks> = {
         }
       }
       fail("Could not allocate a unique certificate code");
+    },
+  },
+
+  crm_leads: {
+    beforeUpdate(_system, _ctx, old, next) {
+      if (next.project_stage === "advance_received" && old.project_stage !== "advance_received" && !next.advance_received_at) {
+        next.advance_received_at = now();
+      }
+      // A deal moving on from "won" keeps the lead in the won column.
+      if (next.project_stage && next.project_stage !== "cancelled" && next.status !== "won") next.status = "won";
+    },
+    async afterUpdate(system, _ctx, old, next) {
+      const relevant = ["project_stage", "deal_value", "owner_id"].some((field) => old[field] !== next[field]);
+      if (relevant) await syncCommission(system, next);
     },
   },
 

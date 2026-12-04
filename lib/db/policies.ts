@@ -344,4 +344,38 @@ export const POLICIES: Record<string, TablePolicy> = {
   // Company letters (migration 0003): anyone holding the `letters` permission (admins always do).
   letters: managedBy((ctx) => perm(ctx, "letters")),
   ledger_entries: managedBy((ctx) => perm(ctx, "accounts")),
+
+  // ---------------------------------------------------------------- migration 0006 (company OS)
+  job_roles: managedBy(isAdmin, (ctx) => [isTeamMember(ctx)]),
+  crm_referrals: managedBy((ctx) => perm(ctx, "crm")),
+  telephony_calls: managedBy((ctx) => perm(ctx, "crm")),
+  // Public signing goes through a verified token with the system client; this is the admin side.
+  signature_requests: managedBy((ctx) => perm(ctx, "letters")),
+  work_categories: content(`"work_categories".active = 1`),
+  products: content(`"products".status = 'published'`),
+  // Pay: admins and the accounts team manage everything; each person reads only their own.
+  payroll_entries: managedBy(
+    (ctx) => perm(ctx, "accounts"),
+    (ctx) => [ctx.userId && isTeamMember(ctx) ? sql(`"payroll_entries".user_id = ?`, ctx.userId) : false]
+  ),
+  calendar_events: {
+    select: (ctx) => {
+      if (!isTeamMember(ctx) || !ctx.userId) return [false];
+      const clauses: Clause[] = [
+        sql(`"calendar_events".created_by = ?`, ctx.userId),
+        sql(`"calendar_events".audience = 'everyone'`),
+        sql(`"calendar_events".audience = 'people' AND "calendar_events".attendee_ids LIKE ?`, `%"${ctx.userId}"%`),
+      ];
+      if (ctx.role !== "intern") clauses.push(sql(`"calendar_events".audience = 'staff'`));
+      if (isManager(ctx)) clauses.push(sql(`"calendar_events".audience IN ('managers', 'sales')`));
+      if (perm(ctx, "crm")) clauses.push(sql(`"calendar_events".audience = 'sales'`));
+      // Admins manage the whole calendar except other people's private reminders.
+      if (isAdmin(ctx)) clauses.push(sql(`"calendar_events".audience <> 'private'`));
+      return clauses;
+    },
+    insert: (ctx, row) => isTeamMember(ctx) && row.created_by === ctx.userId,
+    update: (ctx) => [isAdmin(ctx) ? sql(`"calendar_events".audience <> 'private'`) : false, ctx.userId ? sql(`"calendar_events".created_by = ?`, ctx.userId) : false],
+    updateCheck: (ctx, row) => isAdmin(ctx) || row.created_by === ctx.userId,
+    delete: (ctx) => [isAdmin(ctx) ? sql(`"calendar_events".audience <> 'private'`) : false, ctx.userId ? sql(`"calendar_events".created_by = ?`, ctx.userId) : false],
+  },
 };

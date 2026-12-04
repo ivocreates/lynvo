@@ -20,6 +20,7 @@
     "dev:worker": "opennextjs-cloudflare build && wrangler dev --port 8787"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.7.25",
     "clsx": "^2.1.1",

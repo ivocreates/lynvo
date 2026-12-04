@@ -27,6 +27,9 @@ export const LEAD_SOURCES = [
   { value: "email", label: "Cold email" },
   { value: "referral", label: "Referral" },
   { value: "website", label: "Website enquiry" },
+  { value: "justdial", label: "JustDial / IndiaMART" },
+  { value: "facebook", label: "Facebook" },
+  { value: "ai_import", label: "AI import" },
   { value: "walk_in", label: "Walk-in / visit" },
   { value: "event", label: "Event / networking" },
   { value: "other", label: "Other" },
@@ -42,15 +45,48 @@ export const LEAD_PRIORITIES = [
 
 export const LEAD_INTERESTS = [
   "Website",
+  "Landing page",
   "E-commerce",
+  "Website redesign",
   "Logo & branding",
+  "Brand identity",
+  "Graphic design",
+  "Stationery & print",
+  "Packaging & labels",
   "Social media",
+  "Social media posts & reels",
+  "Video & motion",
+  "Photography",
+  "Google Business Profile",
   "SEO / Google",
+  "Ads (Google / Meta)",
   "Custom software",
+  "Billing / CRM / ERP",
   "Mobile app",
   "Cybersecurity",
   "Maintenance",
   "AI automation",
+  "WhatsApp automation",
+];
+
+/** Business types for research lists; used as quick filters and by the AI importer. */
+export const LEAD_INDUSTRIES = [
+  "Restaurant / café",
+  "Retail shop",
+  "Clinic / doctor",
+  "Salon / spa",
+  "Gym / fitness",
+  "School / coaching",
+  "Real estate",
+  "Hotel / homestay",
+  "Manufacturer",
+  "Wholesale / distributor",
+  "Professional services (CA, lawyer)",
+  "Startup",
+  "NGO",
+  "Events / wedding",
+  "Construction / interiors",
+  "Other",
 ];
 
 export const ACTIVITY_KINDS = [

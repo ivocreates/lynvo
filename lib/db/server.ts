@@ -48,6 +48,15 @@ export const getRequestContext = cache(async (): Promise<DbContext> => {
   }
   if (!session?.user?.id) return ANONYMOUS;
 
+  return contextForUser(session.user.id);
+});
+
+/**
+ * The access context of a given user, without a session. Used where a
+ * request authenticates by a personal secret instead (the calendar feed).
+ */
+export async function contextForUser(userId: string): Promise<DbContext> {
+  const session = { user: { id: userId } };
   const system = makeClient(SYSTEM);
   const { data: profile } = await system.from("profiles").select("id, role, is_active, client_id").eq("id", session.user.id).maybeSingle();
   if (!profile || !isRole(String(profile.role))) return { ...ANONYMOUS, userId: session.user.id };
@@ -75,7 +84,12 @@ export const getRequestContext = cache(async (): Promise<DbContext> => {
   // Guard against a client row with no linked company.
   if (ctx.role === "client" && !myClientId(ctx)) ctx.clientId = null;
   return ctx;
-});
+}
+
+/** A client acting as `userId` (policies apply). Only after verifying a personal secret. */
+export async function createClientForUser(userId: string): Promise<Client> {
+  return makeClient(await contextForUser(userId));
+}
 
 /** Policies apply. Synchronous for drop-in compatibility; the context is resolved lazily. */
 export function createClient(): Client {

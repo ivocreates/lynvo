@@ -4,13 +4,23 @@ import { ROLE_LABELS } from "@/lib/roles";
 import { signOut } from "@/app/admin/actions";
 import MobileShell from "@/components/layout/mobile-shell";
 import Sidebar from "@/components/admin/sidebar";
+import BottomNav from "@/components/layout/bottom-nav";
+import InstallPrompt from "@/components/layout/install-prompt";
+import { getWorkspace } from "@/lib/workspace";
 
 
 // Per-user pages: always rendered on request.
 export const dynamic = "force-dynamic";
 
+export const metadata = {
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: "LYNVO", statusBarStyle: "black-translucent" as const },
+  icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },
+};
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { profile, permissions } = await requireConsoleAccess();
+  const { workspace } = await getWorkspace(profile);
 
   return (
     <div className="flex min-h-screen bg-canvas-warm">
@@ -63,7 +73,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             </>
           }
         />
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">{children}</main>
+        <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 md:pb-6 lg:p-10">
+          <InstallPrompt />
+          {children}
+        </main>
+        <BottomNav role={profile.role} permissions={permissions} workspace={workspace} console />
       </div>
     </div>
   );

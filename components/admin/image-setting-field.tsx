@@ -2,6 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { uploadSettingsImage } from "@/app/admin/(dashboard)/billing/actions";
+import { removeSignatureBackground } from "@/lib/signature-image";
 
 const inputClass =
   "mt-1 w-full rounded-card border border-border bg-surface px-3 py-2 text-sm focus:border-brand-700 focus:outline-none";
@@ -11,22 +12,33 @@ export default function ImageSettingField({
   id,
   name,
   defaultValue,
+  clean = false,
 }: {
   id: string;
   name: string;
   defaultValue: string;
+  /** Signatures and stamps: remove the paper background before uploading. */
+  clean?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  function handleFile(file: File) {
+  function handleFile(original: File) {
     setMessage(null);
-    const formData = new FormData();
-    formData.append("file", file);
 
     startTransition(async () => {
+      let file = original;
+      if (clean && original.type !== "image/svg+xml") {
+        try {
+          file = await removeSignatureBackground(original, { strength: /stamp/i.test(name) ? 0.35 : 0.5 });
+        } catch {
+          file = original;
+        }
+      }
+      const formData = new FormData();
+      formData.append("file", file);
       const result = await uploadSettingsImage(formData);
       setMessage(result.message);
       if (result.ok && result.url) setValue(result.url);
@@ -47,7 +59,7 @@ export default function ImageSettingField({
         <input
           ref={fileRef}
           type="file"
-          accept="image/png,image/webp,image/svg+xml"
+          accept={clean ? "image/png,image/jpeg,image/webp" : "image/png,image/webp,image/svg+xml"}
           className="hidden"
           onChange={(event) => {
             const file = event.target.files?.[0];

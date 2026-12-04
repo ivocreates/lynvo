@@ -12,7 +12,11 @@ export type FieldType =
   | "json"
   | "url"
   | "image"
-  | "datetime";
+  | "datetime"
+  /** Several images, stored as a JSON array of URLs. */
+  | "gallery"
+  /** Free text with suggestions loaded from a table (optionsFrom). */
+  | "category";
 
 export interface FieldConfig {
   name: string;
@@ -28,6 +32,8 @@ export interface FieldConfig {
   /** Storage folder for "image" fields. */
   folder?: "team" | "blog" | "projects" | "services" | "media";
   aspect?: "landscape" | "square";
+  /** Load options at render time from this table (label/slug rows). */
+  optionsFrom?: "work_categories";
 }
 
 export interface ResourceConfig {
@@ -67,6 +73,15 @@ const SITE_FIELD: FieldConfig = {
   help: "lynvo.studio: going online, branding, growth. lynvo.tech: custom software and security.",
 };
 
+export const PROJECT_KIND_OPTIONS = [
+  { value: "website", label: "Website (live preview + link)" },
+  { value: "landing_page", label: "Landing page" },
+  { value: "brand_identity", label: "Brand identity (gallery)" },
+  { value: "graphic_design", label: "Graphic design / stationery (gallery)" },
+  { value: "app", label: "App / software" },
+  { value: "product", label: "Product (video demo + link)" },
+];
+
 const RECURRING_OPTIONS_CONFIG = RECURRING_OPTIONS.map(({ value, label }) => ({ value, label }));
 
 export const RESOURCES: ResourceConfig[] = [
@@ -82,15 +97,60 @@ export const RESOURCES: ResourceConfig[] = [
       { name: "title", label: "Title", type: "text", required: true, inList: true },
       { name: "slug", label: "Slug", type: "slug", required: true, inList: true, help: "Lowercase, hyphenated. Used in the public URL." },
       { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS, inList: true },
-      { name: "category", label: "Category", type: "text", inList: true },
+      { name: "kind", label: "Show as", type: "select", required: true, options: PROJECT_KIND_OPTIONS, inList: true, help: "Websites show a browser-frame preview and a Visit link; identities and designs show a gallery; products show the video demo." },
+      { name: "category", label: "Category", type: "category", optionsFrom: "work_categories", inList: true, help: "Pick one, or type a new one. Manage the list under Work categories." },
+      { name: "client_name", label: "Client", type: "text" },
       { name: "industry", label: "Industry", type: "text" },
-      { name: "excerpt", label: "Excerpt", type: "textarea" },
+      { name: "excerpt", label: "Short description", type: "textarea", help: "One or two sentences shown on the card." },
+      { name: "image_url", label: "Cover / website screenshot", type: "image", folder: "projects" },
+      { name: "live_url", label: "Live link", type: "url", help: "The website, product or Behance link." },
+      { name: "video_url", label: "Video demo", type: "url", help: "YouTube, Vimeo or an .mp4 link." },
+      { name: "gallery", label: "Gallery", type: "gallery", help: "Logo, colours, stationery, mock-ups, screens." },
       { name: "content", label: "Content (JSON)", type: "json", help: "Structured case-study blocks." },
       { name: "tags", label: "Tags", type: "tags", help: "Comma separated." },
       { name: "featured", label: "Featured", type: "boolean", inList: true },
-      { name: "image_url", label: "Image", type: "image", folder: "projects" },
       SITE_FIELD,
       ...SEO_FIELDS,
+    ],
+  },
+  {
+    key: "work-categories",
+    table: "work_categories",
+    label: "Work categories",
+    labelSingular: "Work category",
+    titleField: "label",
+    orderBy: { column: "order", ascending: true },
+    searchColumns: ["label", "slug"],
+    fields: [
+      { name: "label", label: "Name", type: "text", required: true, inList: true },
+      { name: "slug", label: "Slug", type: "slug", required: true, inList: true, help: "Used in the portfolio filter URL." },
+      { name: "description", label: "Description", type: "textarea" },
+      { name: "order", label: "Order", type: "number", min: 0, inList: true },
+      { name: "active", label: "Show as a filter", type: "boolean", inList: true },
+    ],
+  },
+  {
+    key: "products",
+    table: "products",
+    label: "Our products",
+    labelSingular: "Product",
+    titleField: "name",
+    orderBy: { column: "order", ascending: true },
+    searchColumns: ["name", "slug", "category"],
+    fields: [
+      { name: "name", label: "Name", type: "text", required: true, inList: true },
+      { name: "slug", label: "Slug", type: "slug", required: true, inList: true },
+      { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS, inList: true },
+      { name: "tagline", label: "Tagline", type: "text" },
+      { name: "description", label: "Description", type: "markdown" },
+      { name: "category", label: "Category", type: "category", optionsFrom: "work_categories", inList: true },
+      { name: "built_for", label: "Built for", type: "text", help: "e.g. Clinics and salons" },
+      { name: "product_url", label: "Product link", type: "url" },
+      { name: "video_url", label: "Video demo", type: "url", help: "YouTube, Vimeo or an .mp4 link." },
+      { name: "image_url", label: "Cover image", type: "image", folder: "projects" },
+      { name: "gallery", label: "Screenshots", type: "gallery" },
+      { name: "featured", label: "Featured", type: "boolean", inList: true },
+      { name: "order", label: "Order", type: "number", min: 0, inList: true },
     ],
   },
   {
@@ -168,6 +228,7 @@ export const RESOURCES: ResourceConfig[] = [
       { name: "author_role", label: "Author role", type: "text", inList: true },
       { name: "content", label: "Testimonial", type: "textarea", required: true },
       { name: "rating", label: "Rating (1-5)", type: "number", min: 1, max: 5, inList: true },
+      { name: "project_label", label: "Project", type: "text", help: "What we did for them, e.g. Website and logo." },
       {
         name: "status",
         label: "Status",

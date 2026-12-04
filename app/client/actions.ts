@@ -2,8 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/db/server";
+import { createAdminClient, createClient } from "@/lib/db/server";
 import { requireClient } from "@/lib/auth";
+import { AiUnavailable, draftReview } from "@/lib/ai";
 
 export type ReviewState = { ok: boolean; message: string };
 
@@ -74,11 +75,33 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
     return { ok: false, message: "Choose a rating from 1 to 5." };
   }
 
+  const projectLabel = String(formData.get("project_label") ?? "").trim().slice(0, 120) || null;
   const db = createClient();
-  const { error } = await db.from("reviews").insert({ content, rating, client_id: profile.client_id });
+  const { error } = await db.from("reviews").insert({ content, rating, client_id: profile.client_id, project_label: projectLabel });
 
   if (error) return { ok: false, message: "We could not submit your review. Please try again." };
 
   revalidatePath("/client");
   return { ok: true, message: "Thanks. Your review is awaiting approval." };
+}
+
+
+/** Turns the client's own notes into a review draft they can edit. Nothing is submitted. */
+export async function draftReviewText(input: { points: string; rating: number; project: string }): Promise<{ ok: boolean; message: string; text?: string }> {
+  const profile = await requireClient();
+  const points = String(input.points ?? "").trim().slice(0, 2000);
+  const rating = Math.min(5, Math.max(1, Math.round(Number(input.rating) || 5)));
+  if (points.length < 5) return { ok: false, message: "Write a few words about your experience first." };
+  // A few drafts per hour per client keeps costs predictable.
+  const since = new Date(Date.now() - 3_600_000).toISOString();
+  const system = createAdminClient();
+  const { count } = await system.from("audit_logs").select("id", { count: "exact", head: true }).eq("actor_id", profile.id).eq("action", "ai_review").gte("created_at", since);
+  if ((count ?? 0) >= 10) return { ok: false, message: "Please try again in a little while." };
+  await system.from("audit_logs").insert({ actor_id: profile.id, action: "ai_review", entity: "reviews", entity_id: null, metadata: {} });
+  try {
+    const result = await draftReview({ points, rating, project: String(input.project ?? "").slice(0, 120), clientName: profile.display_name ?? "" });
+    return { ok: true, message: "Here's a draft in your words — edit anything before submitting.", text: result.review.slice(0, 2000) };
+  } catch (error) {
+    return { ok: false, message: error instanceof AiUnavailable ? error.message : "The writing helper is unavailable right now." };
+  }
 }

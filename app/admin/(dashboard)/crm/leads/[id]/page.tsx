@@ -24,6 +24,10 @@ import SubmitButton from "@/components/admin/submit-button";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
 import CopyButton from "@/components/admin/copy-button";
 import { convertLead, deleteLead, logActivity, setLeadStatus, updateLead } from "../../actions";
+import { scheduleMeeting, updateDeal } from "../../deal-actions";
+import OutreachComposer from "@/components/crm/outreach-composer";
+import { PROJECT_STAGES, PROJECT_STAGE_LABELS, PROJECT_STAGE_TONES } from "@/lib/company";
+import { isoToIst } from "@/lib/calendar";
 
 const FIELD =
   "mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm focus:border-brand-700 focus:outline-none";
@@ -45,6 +49,7 @@ export default async function LeadPage({
 }: {
   params: { id: string };
   searchParams: { created?: string; saved?: string; logged?: string; converted?: string; duplicate?: string; error?: string };
+  // saved=meeting after booking a meeting; error=deal|meeting|email|send from deal-actions.
 }) {
   const profile = await requirePermission("crm");
   const canQuote = await can(profile, "billing.manage");
@@ -54,7 +59,7 @@ export default async function LeadPage({
   const [{ data: row }, { data: activityRows }, { data: ownerRows }] = await Promise.all([
     db.from("crm_leads").select("*").eq("id", params.id).maybeSingle(),
     db.from("crm_activities").select("*").eq("lead_id", params.id).order("occurred_at", { ascending: false }),
-    db.from("profiles").select("id, display_name, email").neq("role", "client").eq("is_active", true).order("display_name"),
+    db.from("profiles").select("id, display_name, email, role").neq("role", "client").eq("is_active", true).order("display_name"),
   ]);
   if (!row) notFound();
 
@@ -65,19 +70,32 @@ export default async function LeadPage({
     lost_reason: string | null;
     currency: string;
     created_at: string;
+    deal_value: number | null;
+    advance_percent: number | null;
+    project_stage: string | null;
+    commission_amount: number | null;
+    meeting_at: string | null;
   };
   const activities = (activityRows ?? []) as Activity[];
-  const owners = ((ownerRows ?? []) as { id: string; display_name: string | null; email: string }[]).map((owner) => ({
-    id: owner.id,
-    label: owner.display_name ?? owner.email,
-  }));
+  const ownerList = (ownerRows ?? []) as { id: string; display_name: string | null; email: string; role: string }[];
+  const owners = ownerList.map((owner) => ({ id: owner.id, label: owner.display_name ?? owner.email }));
+  const partners = ownerList.filter((owner) => ["junior_partner", "admin", "senior_partner", "super_admin"].includes(owner.role));
   const nameOf = new Map(owners.map((owner) => [owner.id, owner.label]));
   const me = profile.display_name?.split(" ")[0] ?? "the LYNVO team";
   const fill = (text: string) => fillTemplate(text, { company: lead.company, contact: lead.contact_name?.split(" ")[0] ?? undefined, me });
   const wa = whatsappLink(lead.phone);
   const here = `/admin/crm/leads/${lead.id}`;
 
-  const success = searchParams.created
+  const DEAL_ERRORS: Record<string, string> = {
+    deal: "Could not save the deal.",
+    meeting: "Pick a date and time for the meeting.",
+    email: "Add a subject, a message and the lead's email first.",
+    send: "The email could not be sent. Check the email settings and try again.",
+  };
+  const meeting = lead.meeting_at ? isoToIst(lead.meeting_at) : null;
+  const success = searchParams.saved === "meeting"
+    ? "Meeting booked: it's on the company calendar and the partners have been emailed."
+    : searchParams.created
     ? "Lead added. Log your first call below."
     : searchParams.logged
       ? "Logged. Follow-up and stage updated."
@@ -146,7 +164,11 @@ export default async function LeadPage({
 
       <Flash
         success={success}
-        error={searchParams.duplicate ? "This business is already in the CRM — you've been taken to the existing lead." : errorText(searchParams.error)}
+        error={
+          searchParams.duplicate
+            ? "This business is already in the CRM — you've been taken to the existing lead."
+            : (searchParams.error && DEAL_ERRORS[searchParams.error]) || errorText(searchParams.error)
+        }
       />
 
       <div className="grid gap-6 xl:grid-cols-[1.2fr_1fr]">
@@ -331,6 +353,111 @@ export default async function LeadPage({
                   </button>
                 </form>
               )}
+            </div>
+          </section>
+
+          <section id="meeting" className="scroll-mt-20 rounded-card border border-border bg-surface p-5 text-sm">
+            <h2 className="font-display text-lg font-semibold text-ink-900">Meeting with the partners</h2>
+            {meeting && (
+              <p className="mt-1 rounded-card bg-success/10 px-3 py-2 text-success">
+                Booked for {meeting.date} at {meeting.time} IST ·{" "}
+                <Link href={`/staff/calendar?month=${meeting.date.slice(0, 7)}`} className="underline">
+                  calendar
+                </Link>
+              </p>
+            )}
+            <form action={scheduleMeeting} className="mt-3 grid grid-cols-2 gap-2">
+              <input type="hidden" name="lead_id" value={lead.id} />
+              <label className={LABEL}>
+                Date
+                <input name="date" type="date" required min={todayIso()} className={FIELD} />
+              </label>
+              <label className={LABEL}>
+                Time
+                <input name="time" type="time" required defaultValue="11:00" className={FIELD} />
+              </label>
+              <label className={LABEL}>
+                Minutes
+                <select name="duration" defaultValue="30" className={FIELD}>
+                  {[15, 30, 45, 60, 90].map((minutes) => (
+                    <option key={minutes} value={minutes}>
+                      {minutes}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className={LABEL}>
+                Where
+                <input name="location" className={FIELD} placeholder="Google Meet / office" />
+              </label>
+              <label className={`${LABEL} col-span-2`}>
+                Meeting link
+                <input name="meeting_url" type="url" className={FIELD} placeholder="https://meet.google.com/…" />
+              </label>
+              <fieldset className="col-span-2">
+                <legend className={LABEL}>With</legend>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {partners.map((partner) => (
+                    <label key={partner.id} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 has-[:checked]:border-brand-700 has-[:checked]:bg-brand-700/10">
+                      <input type="checkbox" name="attendee_ids" value={partner.id} defaultChecked={partner.id !== profile.id} className="h-3.5 w-3.5" />
+                      {(partner.display_name ?? partner.email).split(" ")[0]}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className={`${LABEL} col-span-2`}>
+                What they need (agenda)
+                <textarea name="agenda" rows={2} className={FIELD} />
+              </label>
+              <div className="col-span-2">
+                <SubmitButton pendingLabel="Booking…">Book meeting &amp; notify</SubmitButton>
+              </div>
+            </form>
+          </section>
+
+          <section id="deal" className="scroll-mt-20 rounded-card border border-border bg-surface p-5 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-display text-lg font-semibold text-ink-900">Deal &amp; project</h2>
+              {lead.project_stage && (
+                <span className={`rounded-card border px-2 py-0.5 text-xs ${PROJECT_STAGE_TONES[lead.project_stage]}`}>{PROJECT_STAGE_LABELS[lead.project_stage]}</span>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-text-primary/60">Work starts after the advance. Commission is added to the owner&apos;s pay at &ldquo;Advance received&rdquo;.</p>
+            <form action={updateDeal} className="mt-3 grid grid-cols-2 gap-2">
+              <input type="hidden" name="id" value={lead.id} />
+              <label className={LABEL}>
+                Deal value (₹)
+                <input name="deal_value" inputMode="decimal" defaultValue={lead.deal_value ?? lead.estimated_value ?? ""} className={FIELD} />
+              </label>
+              <label className={LABEL}>
+                Advance %
+                <input name="advance_percent" inputMode="decimal" defaultValue={lead.advance_percent ?? 50} className={FIELD} />
+              </label>
+              <label className={`${LABEL} col-span-2`}>
+                Stage
+                <select name="project_stage" defaultValue={lead.project_stage ?? ""} className={FIELD}>
+                  <option value="">Not landed yet</option>
+                  {PROJECT_STAGES.map((stage) => (
+                    <option key={stage.value} value={stage.value}>
+                      {stage.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {lead.commission_amount ? (
+                <p className="col-span-2 text-xs text-success">Commission: {formatMoney(Number(lead.commission_amount), lead.currency)}</p>
+              ) : null}
+              <div className="col-span-2">
+                <SubmitButton>Save deal</SubmitButton>
+              </div>
+            </form>
+          </section>
+
+          <section id="outreach" className="scroll-mt-20 rounded-card border border-border bg-surface p-5 text-sm">
+            <h2 className="font-display text-lg font-semibold text-ink-900">✨ Outreach with AI</h2>
+            <p className="mt-1 text-xs text-text-primary/60">Uses your research notes on this lead. Always read and edit before sending.</p>
+            <div className="mt-3">
+              <OutreachComposer leadId={lead.id} email={lead.email ?? null} whatsappBase={wa ? wa.split("?")[0] : null} />
             </div>
           </section>
 

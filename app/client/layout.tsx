@@ -9,7 +9,13 @@ import ClientSidebar from "@/components/client/sidebar";
 // Per-user pages: always rendered on request.
 export const dynamic = "force-dynamic";
 
-export const metadata = { title: "Client portal", robots: { index: false, follow: false } };
+export const metadata = {
+  title: "Client portal",
+  robots: { index: false, follow: false },
+  manifest: "/app.webmanifest",
+  appleWebApp: { capable: true, title: "LYNVO", statusBarStyle: "black-translucent" as const },
+  icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },
+};
 
 export default async function ClientLayout({ children }: { children: React.ReactNode }) {
   const profile = await requireClient();

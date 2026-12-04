@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Dancing_Script } from "next/font/google";
 import { Eraser, PenLine, Type, Upload } from "lucide-react";
 import { signDocument } from "@/app/staff/documents/actions";
+import { removeSignatureBackground } from "@/lib/signature-image";
 import type { SignatureMethod, SignatureMode } from "@/lib/documents";
 
 const script = Dancing_Script({ subsets: ["latin"], weight: ["600"] });
@@ -27,10 +28,27 @@ export default function DocumentSigner({
   documentId,
   mode,
   signerName,
+  action = signDocument,
+  beforeSubmit,
+  onSigned,
+  title = "Sign this document",
+  submitLabel = "Sign document",
+  consentText = "I agree that this electronic signature is my legal signature on this document. The date, time and my IP address are recorded.",
+  consentAlways = false,
 }: {
   documentId: string;
   mode: SignatureMode;
   signerName: string;
+  /** Server action that stores the signature; defaults to the HR document action. */
+  action?: (formData: FormData) => Promise<{ ok: boolean; message: string }>;
+  /** Adds fields (e.g. location, a one-time code) before submitting; return false to stop. */
+  beforeSubmit?: (formData: FormData) => Promise<boolean>;
+  onSigned?: () => void;
+  title?: string;
+  submitLabel?: string;
+  consentText?: string;
+  /** Ask for name + consent for uploads too (external signers). */
+  consentAlways?: boolean;
 }) {
   const router = useRouter();
   const tabs = TABS.filter((tab) => (mode === "upload" ? tab.method === "upload" : mode === "esign" ? tab.method !== "upload" : true));
@@ -38,7 +56,8 @@ export default function DocumentSigner({
   const [name, setName] = useState(signerName);
   const [consent, setConsent] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
-  const [upload, setUpload] = useState<{ file: File; preview: string } | null>(null);
+  const [upload, setUpload] = useState<{ file: File; original: File; preview: string; cleaned: boolean } | null>(null);
+  const [cleaning, setCleaning] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -47,7 +66,7 @@ export default function DocumentSigner({
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
 
-  const esign = method !== "upload";
+  const esign = method !== "upload" || consentAlways;
 
   // Sharp strokes on high-DPI screens: scale the backing store, draw in CSS pixels.
   useEffect(() => {
@@ -117,7 +136,26 @@ export default function DocumentSigner({
       return;
     }
     setMessage(null);
-    setUpload({ file, preview: URL.createObjectURL(file) });
+    void prepareUpload(file, true);
+  }
+
+  /** Clears the paper behind the ink so only the signature lands on the page. */
+  async function prepareUpload(original: File, clean: boolean) {
+    setCleaning(clean);
+    let file = original;
+    if (clean) {
+      try {
+        file = await removeSignatureBackground(original, { strength: 0.5 });
+      } catch (error) {
+        setMessage({ ok: false, text: error instanceof Error ? `${error.message} Using the original image.` : "Using the original image." });
+        clean = false;
+      }
+    }
+    setCleaning(false);
+    setUpload((current) => {
+      if (current) URL.revokeObjectURL(current.preview);
+      return { file, original, preview: URL.createObjectURL(file), cleaned: clean };
+    });
   }
 
   const toBlob = (canvas: HTMLCanvasElement) =>
@@ -162,6 +200,7 @@ export default function DocumentSigner({
       }
 
       const formData = new FormData();
+      if (beforeSubmit && !(await beforeSubmit(formData))) return;
       formData.append("id", documentId);
       formData.append("method", method);
       formData.append("file", file);
@@ -169,9 +208,12 @@ export default function DocumentSigner({
         formData.append("name", name);
         if (consent) formData.append("consent", "on");
       }
-      const result = await signDocument(formData);
+      const result = await action(formData);
       setMessage({ ok: result.ok, text: result.message });
-      if (result.ok) router.refresh();
+      if (result.ok) {
+        onSigned?.();
+        router.refresh();
+      }
     });
   }
 
@@ -179,7 +221,7 @@ export default function DocumentSigner({
     <div className="rounded-card border border-brand-700/25 bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-semibold text-ink-900">Sign this document</p>
+          <p className="text-sm font-semibold text-ink-900">{title}</p>
           <p className="mt-0.5 text-xs leading-5 text-text-primary/60">
             {mode === "upload"
               ? "Upload a clear photo or scan of your handwritten signature on white paper."
@@ -263,9 +305,17 @@ export default function DocumentSigner({
             }}
             className="flex aspect-[52/17] w-full flex-col items-center justify-center gap-2 rounded-card border border-dashed border-border bg-canvas-warm/40 p-4 text-center"
           >
-            {upload ? (
+            {cleaning ? (
+              <p className="text-xs text-text-primary/60">Removing the background…</p>
+            ) : upload ? (
+              // Checkerboard shows that the background is now transparent.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={upload.preview} alt="Signature preview" className="max-h-[70%] max-w-full object-contain" />
+              <img
+                src={upload.preview}
+                alt="Signature preview"
+                className="max-h-[70%] max-w-full object-contain"
+                style={upload.cleaned ? { backgroundImage: "repeating-conic-gradient(#e7e2d8 0% 25%, transparent 0% 50%)", backgroundSize: "12px 12px" } : undefined}
+              />
             ) : (
               <Upload className="h-6 w-6 text-text-primary/40" aria-hidden />
             )}
@@ -275,6 +325,12 @@ export default function DocumentSigner({
               </button>
               <span>or drop it here · PNG, JPG or WebP, up to 2 MB</span>
             </div>
+            {upload && (
+              <label className="flex items-center gap-2 text-xs text-text-primary/70">
+                <input type="checkbox" checked={upload.cleaned} onChange={(event) => void prepareUpload(upload.original, event.target.checked)} className="h-4 w-4 accent-brand-700" />
+                Remove the paper background (only the ink is placed on the page)
+              </label>
+            )}
             <input
               ref={fileRef}
               type="file"
@@ -303,7 +359,7 @@ export default function DocumentSigner({
           </label>
           <label className="flex items-start gap-2 text-xs leading-5 text-text-primary/75">
             <input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-700" />
-            I agree that this electronic signature is my legal signature on this document. The date, time and my IP address are recorded.
+            {consentText}
           </label>
         </div>
       )}
@@ -312,10 +368,10 @@ export default function DocumentSigner({
         <button
           type="button"
           onClick={submit}
-          disabled={pending || !ready || (esign && (!consent || name.trim().length < 2))}
+          disabled={pending || cleaning || !ready || (esign && (!consent || name.trim().length < 2))}
           className="rounded-card bg-brand-700 px-5 py-2.5 text-sm font-medium text-text-inverse transition-colors hover:bg-ink-900 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {pending ? "Signing…" : "Sign document"}
+          {pending ? "Signing…" : submitLabel}
         </button>
         {message && (
           <p role="status" className={`text-xs ${message.ok ? "text-success" : "text-error"}`}>
