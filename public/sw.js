@@ -9,9 +9,10 @@
  * - POSTs, server actions, API calls and downloads are never touched.
  */
 
-const VERSION = "lynvo-v1";
+const VERSION = "lynvo-v2";
 const STATIC = `${VERSION}-static`;
-const OFFLINE = "/offline.html";
+// Cloudflare serves offline.html at /offline (redirects the .html URL); cache the final URL.
+const OFFLINE = "/offline";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
