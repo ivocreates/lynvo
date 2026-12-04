@@ -13,8 +13,14 @@ function redirectToHost(request: NextRequest, host: string, pathname: string) {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const site = siteForHost(request.headers.get("host"));
+  const rawHost = (request.headers.get("host") ?? "").toLowerCase();
+  const site = siteForHost(rawHost);
   const hosts = siteHosts();
+
+  // www.lynvo.studio / www.lynvo.tech -> the bare domain (one canonical address for search engines).
+  if (rawHost.startsWith("www.") && (site === "studio" || site === "tech")) {
+    return redirectToHost(request, site === "studio" ? hosts.studio : hosts.tech, pathname);
+  }
 
   if (site !== "any" && !isSharedPath(pathname)) {
     if (site === "app") {

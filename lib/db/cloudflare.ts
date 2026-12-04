@@ -40,10 +40,16 @@ export interface R2Binding {
   list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<{ objects: { key: string; size: number; uploaded: Date }[]; truncated: boolean; cursor?: string }>;
 }
 
+/** Workers AI (the `[ai]` binding). */
+export interface AiBinding {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
+
 declare global {
   interface CloudflareEnv {
     DB: D1Binding;
     MEDIA: R2Binding;
+    AI?: AiBinding;
     BETTER_AUTH_SECRET?: string;
   }
 }
@@ -62,4 +68,13 @@ export function getMediaBucket(): R2Binding {
   const bucket = getEnv().MEDIA;
   if (!bucket) throw new Error("R2 binding MEDIA is missing. Check [[r2_buckets]] in wrangler.toml.");
   return bucket;
+}
+
+/** Workers AI, or null when the binding is not configured. */
+export function getAiBinding(): AiBinding | null {
+  try {
+    return getEnv().AI ?? null;
+  } catch {
+    return null;
+  }
 }

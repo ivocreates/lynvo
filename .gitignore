@@ -13,3 +13,12 @@ supabase/.temp
 migration-data*.sql
 auth-users*.csv
 auth-users*.json
+
+# Android build output
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+dist/
+*.jks
+*.keystore

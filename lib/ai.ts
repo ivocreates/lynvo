@@ -3,44 +3,59 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
+import { getAiBinding } from "@/lib/db/cloudflare";
 import { ACTIVITY_OUTCOMES, LEAD_INTERESTS, LEAD_SOURCES } from "@/lib/crm";
 
 /**
- * Claude-powered helpers for the sales team and clients. Every function
- * returns a preview; nothing here writes to the database, so a person always
- * confirms before data is saved or a message is sent.
+ * AI helpers for the sales team and clients. Every function returns a
+ * preview; nothing here writes to the database, so a person always confirms
+ * before data is saved or a message is sent.
  *
- * Needs the ANTHROPIC_API_KEY secret (wrangler secret put ANTHROPIC_API_KEY).
+ * Providers:
+ * - Cloudflare Workers AI (default): the `AI` binding in wrangler.toml, no
+ *   key needed. 10,000 free neurons a day (~30–40 lead imports), then
+ *   $0.011 per 1,000 neurons on Workers Paid.
+ * - Claude (optional, better at messy lists and writing): set the
+ *   ANTHROPIC_API_KEY secret and AI_PROVIDER=anthropic.
  */
 
-const MODEL = "claude-opus-5-5";
+const WORKERS_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+const CLAUDE_MODEL = "claude-opus-5-5";
 const MAX_INPUT = 30_000;
+const WORKERS_MAX_INPUT = 12_000;
 
-export const aiConfigured = () => Boolean(process.env.ANTHROPIC_API_KEY);
+type Provider = "workers" | "anthropic";
+
+function provider(): Provider {
+  return process.env.AI_PROVIDER === "anthropic" && process.env.ANTHROPIC_API_KEY ? "anthropic" : "workers";
+}
+
+/** Workers AI needs only the binding, which every deploy has. */
+export const aiConfigured = () => provider() === "anthropic" || Boolean(getAiBinding());
+export const aiProviderLabel = () => (provider() === "anthropic" ? "Claude" : "Cloudflare Workers AI (Llama 3.3)");
 
 export class AiUnavailable extends Error {}
 
 let client: Anthropic | null = null;
 function getClient() {
-  if (!process.env.ANTHROPIC_API_KEY) throw new AiUnavailable("The AI assistant is not set up yet. Add the ANTHROPIC_API_KEY secret in Cloudflare.");
+  if (!process.env.ANTHROPIC_API_KEY) throw new AiUnavailable("The Claude key is missing. Add the ANTHROPIC_API_KEY secret or switch back to Workers AI.");
   client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
   return client;
 }
 
+type Options<T extends z.ZodType> = { schema: T; system: string; instructions: string; data?: string; effort?: "low" | "medium" | "high"; maxTokens?: number };
+
 /** One structured call. Pasted text is data: it goes in its own tagged block, never into the instructions. */
-async function structured<T extends z.ZodType>(options: {
-  schema: T;
-  system: string;
-  instructions: string;
-  data?: string;
-  effort?: "low" | "medium" | "high";
-  maxTokens?: number;
-}): Promise<z.infer<T>> {
+async function structured<T extends z.ZodType>(options: Options<T>): Promise<z.infer<T>> {
+  return provider() === "anthropic" ? viaClaude(options) : viaWorkersAi(options);
+}
+
+async function viaClaude<T extends z.ZodType>(options: Options<T>): Promise<z.infer<T>> {
   const data = (options.data ?? "").slice(0, MAX_INPUT);
   const content = data ? `${options.instructions}\n\n<pasted_data>\n${data}\n</pasted_data>` : options.instructions;
   try {
     const response = await getClient().beta.messages.parse({
-      model: MODEL,
+      model: CLAUDE_MODEL,
       max_tokens: options.maxTokens ?? 8000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -59,6 +74,66 @@ async function structured<T extends z.ZodType>(options: {
     if (error instanceof Anthropic.APIError) throw new AiUnavailable(`The assistant is unavailable right now (${error.status ?? "network"}).`);
     throw new AiUnavailable("The assistant is unavailable right now. Check your connection and try again.");
   }
+}
+
+/**
+ * Workers AI JSON mode. Smaller open models follow the schema less reliably,
+ * so the answer is always validated with zod and retried once with the error.
+ */
+async function viaWorkersAi<T extends z.ZodType>(options: Options<T>): Promise<z.infer<T>> {
+  const ai = getAiBinding();
+  if (!ai) throw new AiUnavailable("The AI binding is missing. Check [ai] in wrangler.toml.");
+  const data = (options.data ?? "").slice(0, WORKERS_MAX_INPUT);
+  const truncated = (options.data ?? "").length > WORKERS_MAX_INPUT;
+  const jsonSchema = z.toJSONSchema(options.schema, { target: "draft-7" }) as Record<string, unknown>;
+  delete jsonSchema.$schema;
+  const system = `${options.system}\n\nReply with JSON only, matching this JSON Schema exactly (every listed field present; use "" or [] when unknown):\n${JSON.stringify(jsonSchema)}`;
+  const user = data ? `${options.instructions}\n\n<pasted_data>\n${data}\n</pasted_data>` : options.instructions;
+  const messages: { role: "system" | "user" | "assistant"; content: string }[] = [
+    { role: "system", content: system },
+    { role: "user", content: user },
+  ];
+
+  let lastError = "";
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let raw: unknown;
+    try {
+      const result = (await ai.run(WORKERS_MODEL, {
+        messages,
+        response_format: { type: "json_schema", json_schema: jsonSchema },
+        max_tokens: Math.min(options.maxTokens ?? 4096, 8192),
+        temperature: 0.2,
+      })) as { response?: unknown };
+      raw = result?.response;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/neuron|limit|quota|429|capacity/i.test(message)) throw new AiUnavailable("Today's free AI allowance is used up. It resets at 5:30 AM IST.");
+      if (/JSON Mode couldn't be met/i.test(message) && attempt === 0) {
+        lastError = "The previous reply did not match the schema.";
+        continue;
+      }
+      throw new AiUnavailable("The assistant is unavailable right now. Please try again.");
+    }
+    let parsedJson: unknown = raw;
+    if (typeof raw === "string") {
+      try {
+        parsedJson = JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1));
+      } catch {
+        parsedJson = null;
+      }
+    }
+    const checked = options.schema.safeParse(parsedJson);
+    if (checked.success) {
+      if (truncated && checked.data && typeof checked.data === "object" && "skipped" in (checked.data as object)) {
+        (checked.data as unknown as { skipped: string[] }).skipped.push("The pasted text was long; only the first part was read. Paste the rest separately.");
+      }
+      return checked.data as z.infer<T>;
+    }
+    lastError = checked.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ");
+    messages.push({ role: "assistant", content: typeof raw === "string" ? raw.slice(0, 4000) : JSON.stringify(raw ?? null).slice(0, 4000) });
+    messages.push({ role: "user", content: `That JSON did not match the schema (${lastError}). Reply again with corrected JSON only.` });
+  }
+  throw new AiUnavailable("The assistant's answer couldn't be read. Try again, or paste a shorter list.");
 }
 
 const COMPANY_CONTEXT =

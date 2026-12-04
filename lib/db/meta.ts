@@ -910,7 +910,9 @@ export const TABLES: Record<string, TableMeta> = {
       "visibility": "text",
       "pinned": "bool",
       "created_at": "text",
-      "updated_at": "text"
+      "updated_at": "text",
+      "subject_id": "text",
+      "share_with_subject": "bool"
     },
     "relations": {
       "author_id": "profiles"

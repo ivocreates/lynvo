@@ -138,7 +138,10 @@ export default async function TeamBoardPage({ searchParams }: { searchParams: { 
                 <div className="min-w-0">
                   <p className="truncate font-display text-lg font-semibold text-ink-900">{person.display_name ?? person.email}</p>
                   <p className="text-xs text-text-primary/60">
-                    {role?.label ?? "No job role"} · {ROLE_LABELS[person.role]}
+                    {role?.label ?? "No job role"} · {ROLE_LABELS[person.role]} ·{" "}
+                    <Link href={`/staff/notes?person=${person.id}`} className="text-brand-700 underline">
+                      Notes
+                    </Link>
                   </p>
                 </div>
                 <span className="shrink-0 rounded-card bg-canvas-warm px-2 py-1 font-mono text-xs text-text-primary/70">

@@ -156,6 +156,8 @@ export const POLICIES: Record<string, TablePolicy> = {
       ctx.userId ? sql(`"staff_notes".author_id = ?`, ctx.userId) : false,
       isTeamMember(ctx) ? sql(`"staff_notes".visibility = 'team'`) : false,
       isManager(ctx) ? sql(`"staff_notes".visibility = 'managers'`) : false,
+      // Notes addressed to someone (migration 0007).
+      ctx.userId && isTeamMember(ctx) ? sql(`"staff_notes".subject_id = ? AND "staff_notes".share_with_subject = 1`, ctx.userId) : false,
     ],
     insert: (ctx, row) => isTeamMember(ctx) && row.author_id === ctx.userId,
     update: (ctx) => [ctx.userId ? sql(`"staff_notes".author_id = ?`, ctx.userId) : false],

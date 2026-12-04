@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "studio.lynvo.app",
+      "sha256_cert_fingerprints": ["F6:7C:80:9B:21:42:FA:16:58:69:5A:4F:43:B7:BE:DC:93:FF:70:60:07:A8:AB:8A:AB:5F:3A:3E:10:66:D4:7C"]
+    }
+  }
+]

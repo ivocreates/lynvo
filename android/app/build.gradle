@@ -1,0 +1,54 @@
+plugins {
+    id "com.android.application"
+}
+
+// The app is a Trusted Web Activity: it opens https://app.lynvo.studio full screen,
+// so new web deploys reach phones without a new APK. Bump APP_VERSION_NAME only
+// when this wrapper changes. Signing comes from CI secrets (see .github/workflows/android.yml).
+def appUrl = "https://app.lynvo.studio"
+def versionCodeEnv = (System.getenv("APP_VERSION_CODE") ?: "1").toInteger()
+def versionNameEnv = System.getenv("APP_VERSION_NAME") ?: "1.0.0"
+
+android {
+    namespace "studio.lynvo.app"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "studio.lynvo.app"
+        minSdk 21
+        targetSdk 35
+        versionCode versionCodeEnv
+        versionName versionNameEnv
+        manifestPlaceholders = [hostName: "app.lynvo.studio", launchUrl: appUrl + "/auth/landing?source=android"]
+        resValue "string", "app_name", "LYNVO"
+        resValue "string", "asset_statements", "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"" + appUrl + "\\\"}}]"
+    }
+
+    signingConfigs {
+        release {
+            def store = System.getenv("ANDROID_KEYSTORE_FILE")
+            if (store) {
+                storeFile file(store)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS") ?: "lynvo"
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD") ?: System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.androidbrowserhelper:androidbrowserhelper:2.5.0"
+}

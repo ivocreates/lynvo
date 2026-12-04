@@ -68,6 +68,9 @@ export type Note = {
   visibility: NoteVisibility;
   pinned: boolean;
   updated_at: string;
+  // migration 0007
+  subject_id?: string | null;
+  share_with_subject?: boolean;
 };
 
 export type Meeting = {
