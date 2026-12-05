@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/db/server";
+import { printAccess } from "@/lib/print-access";
 import { requireTeamMember, hasRole } from "@/lib/auth";
 import { getStudioUrl } from "@/lib/env";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
@@ -18,10 +18,11 @@ import {
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function CertificatePrintPage({ params }: { params: { id: string } }) {
-  const profile = await requireTeamMember();
+export default async function CertificatePrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/certificate/${params.id}`, searchParams.rt, () => requireTeamMember());
+  const profile = access.viewer;
 
-  const db = createClient();
+  const db = access.db;
   // RLS: managers see drafts, recipients see only their own issued certificate.
   const { data } = await db.from("certificates").select("*").eq("id", params.id).maybeSingle();
 
@@ -30,7 +31,7 @@ export default async function CertificatePrintPage({ params }: { params: { id: s
 
   const [settings] = await Promise.all([getBillingSettings()]);
   const url = verifyUrl(getStudioUrl(), certificate.code);
-  const isManager = hasRole(profile, "junior_partner");
+  const isManager = (profile ? hasRole(profile, "junior_partner") : false);
   const period = formatPeriod(certificate.start_date, certificate.end_date);
   const brand = settings.billing_brand_name || "LYNVO";
   const body = renderCertificateBody({

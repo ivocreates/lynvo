@@ -7,6 +7,7 @@ import { requirePermission, recordAudit } from "@/lib/auth";
 import { uploadImage } from "@/lib/storage";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import { sanitizePlacements } from "@/lib/letters";
+import { emailLetter } from "@/lib/deliver";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SIGNATURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
@@ -125,4 +126,28 @@ export async function uploadLetterAsset(formData: FormData): Promise<{ ok: boole
   if (!result.ok) return { ok: false, message: result.message };
   await recordAudit("upload", "media_assets", null, { path: result.path, folder: "signatures" });
   return { ok: true, message: "Uploaded.", url: result.url };
+}
+
+
+/** Emails the letter as a PDF on the letterhead, from contact@lynvo.tech, replies to the sender. */
+export async function emailLetterNow(formData: FormData) {
+  const actor = await requirePermission("letters");
+  const id = String(formData.get("id") ?? "");
+  if (!UUID.test(id)) return;
+  const list = (field: string) =>
+    String(formData.get(field) ?? "")
+      .split(/[,;\s]+/)
+      .map((value) => value.trim())
+      .filter((value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))
+      .slice(0, 10);
+  const to = list("to");
+  if (to.length === 0) redirect(`/admin/letters/${id}?error=${encodeURIComponent("Add at least one email address.")}#email`);
+  const ok = await emailLetter(id, to, {
+    cc: list("cc"),
+    message: String(formData.get("message") ?? "").slice(0, 3000),
+    replyTo: actor.email,
+    senderName: actor.display_name ?? undefined,
+  });
+  await recordAudit("email", "letters", id, { to: to.length, ok });
+  redirect(`/admin/letters/${id}?${ok ? "emailed=1" : `error=${encodeURIComponent("The email could not be sent.")}`}#email`);
 }

@@ -22,6 +22,11 @@ bucket_name = "lynvo-media"
 [ai]
 binding = "AI"
 
+# Browser Rendering: turns print pages into the PDFs attached to emails (lib/pdf.ts).
+# Free plan: 10 browser minutes a day; emails fall back to a link when it's used up.
+[browser]
+binding = "BROWSER"
+
 [assets]
 binding = "ASSETS"
 directory = ".open-next/assets"

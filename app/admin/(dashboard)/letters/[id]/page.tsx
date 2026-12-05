@@ -9,14 +9,15 @@ import EsignPanel from "@/components/letters/esign-panel";
 import LetterEditor from "@/components/letters/letter-editor";
 import Flash, { errorText } from "@/components/admin/flash";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
-import { deleteLetter, duplicateLetter, saveLetter } from "../actions";
+import { deleteLetter, duplicateLetter, emailLetterNow, saveLetter } from "../actions";
+import SubmitButton from "@/components/admin/submit-button";
 
 export default async function EditLetterPage({
   params,
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { saved?: string; copied?: string; error?: string; esign?: string };
+  searchParams: { saved?: string; copied?: string; error?: string; esign?: string; emailed?: string };
 }) {
   await requirePermission("letters");
 
@@ -77,7 +78,9 @@ export default async function EditLetterPage({
 
       <Flash
         success={
-          searchParams.esign === "sent"
+          searchParams.emailed
+            ? "Letter emailed as a PDF."
+            : searchParams.esign === "sent"
             ? "Signing link emailed."
             : searchParams.saved
               ? "Saved."
@@ -89,6 +92,31 @@ export default async function EditLetterPage({
       />
 
       <LetterEditor letter={letter} settings={settings} assets={letterAssets(settings)} action={saveLetter} />
+
+      <section id="email" className="mt-8 scroll-mt-20 rounded-card border border-border bg-surface p-4 sm:p-5">
+        <h2 className="font-display text-lg font-semibold text-ink-900">Email this letter</h2>
+        <p className="mt-1 text-sm text-text-primary/70">Sends the letter as a PDF on the letterhead from contact@lynvo.tech. Replies come to you. Save first — the email uses the saved version.</p>
+        <form action={emailLetterNow} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <input type="hidden" name="id" value={letter.id} />
+          <label className="text-xs text-text-primary/70">
+            To
+            <input name="to" required className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-base sm:text-sm" placeholder="manager@bank.com, other@company.com" />
+          </label>
+          <label className="text-xs text-text-primary/70">
+            Cc (optional)
+            <input name="cc" className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-base sm:text-sm" />
+          </label>
+          <label className="text-xs text-text-primary/70 sm:col-span-2">
+            Message
+            <textarea name="message" rows={3} maxLength={3000} className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-base sm:text-sm" defaultValue={`Dear Sir/Madam,
+
+Please find attached our letter${letter.subject ? ` regarding ${letter.subject}` : ""}.`} />
+          </label>
+          <div>
+            <SubmitButton pendingLabel="Sending…">Email PDF</SubmitButton>
+          </div>
+        </form>
+      </section>
 
       <EsignPanel letterId={letter.id} requests={(requestRows ?? []) as SignatureRequest[]} areas={signatureAreas} currentHash={currentHash} />
     </div>

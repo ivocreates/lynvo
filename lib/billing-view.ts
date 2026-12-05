@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createClient } from "@/lib/db/server";
+import { createClient, type Client } from "@/lib/db/server";
 import { ITEM_COLUMNS, normaliseItems } from "@/lib/admin/billing-server";
 import type {
   BillingDocumentRecord,
@@ -12,8 +12,7 @@ import type {
  * Everything needed to render a quote/invoice. RLS decides what the caller may
  * see, so the same loader serves staff print views and the client portal.
  */
-export async function loadBillingView(id: string, scope: { clientId?: string } = {}) {
-  const db = createClient();
+export async function loadBillingView(id: string, scope: { clientId?: string } = {}, db: Client = createClient()) {
 
   let query = db.from("billing_documents").select("*").eq("id", id);
   if (scope.clientId) query = query.eq("client_id", scope.clientId);
@@ -63,8 +62,7 @@ export async function loadBillingView(id: string, scope: { clientId?: string } =
 }
 
 /** A payment with the invoice figures a receipt prints. RLS scopes clients to their own. */
-export async function loadReceipt(paymentId: string) {
-  const db = createClient();
+export async function loadReceipt(paymentId: string, db: Client = createClient()) {
   const { data } = await db
     .from("billing_payments")
     .select("*, billing_documents(id, number, total, amount_paid, balance_due, client_name, client_address)")

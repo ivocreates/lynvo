@@ -25,6 +25,7 @@ import {
   duplicateDocument,
   recordAdvance,
   recordPayment,
+  emailBillingNow,
   setDocumentStatus,
 } from "../actions";
 
@@ -75,7 +76,7 @@ export default async function BillingDocumentHub({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { saved?: string; converted?: string; paid?: string; error?: string };
+  searchParams: { saved?: string; converted?: string; paid?: string; error?: string; emailed?: string };
 }) {
   const profile = await requirePermission("billing.manage");
   const isAdmin = hasRole(profile, "admin");
@@ -121,10 +122,12 @@ export default async function BillingDocumentHub({
   const label = isQuote ? "Quotation" : doc.invoice_kind && doc.invoice_kind !== "standard" ? INVOICE_KIND_LABELS[doc.invoice_kind] : "Invoice";
   const here = `/admin/billing/${doc.id}`;
 
-  const success = searchParams.converted
+  const success = searchParams.emailed
+    ? "Emailed to the client with the PDF attached."
+    : searchParams.converted
     ? "Invoice created. Review it, then mark it as sent when it goes to the client."
     : searchParams.paid
-      ? "Payment recorded. The invoice balance and status are updated."
+      ? "Payment recorded. The invoice balance and status are updated, and the client has been emailed a receipt."
       : searchParams.saved
         ? "Saved."
         : null;
@@ -184,6 +187,27 @@ export default async function BillingDocumentHub({
 
       <Flash success={success} error={errorText(searchParams.error)} />
 
+      {doc.status !== "draft" && doc.status !== "cancelled" && (
+        <details className="mb-6 rounded-card border border-border bg-surface p-4">
+          <summary className="cursor-pointer text-sm font-medium text-ink-900">Email this {isQuote ? "quote" : "invoice"} (PDF) to the client</summary>
+          <form action={emailBillingNow} className="mt-3 grid gap-3 sm:grid-cols-2">
+            <input type="hidden" name="id" value={doc.id} />
+            <label className="text-xs text-text-primary/70">
+              Also send to (optional, comma separated)
+              <input name="to" className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-base sm:text-sm" placeholder="accounts@client.com" />
+            </label>
+            <label className="text-xs text-text-primary/70">
+              Note (optional)
+              <input name="message" maxLength={1500} className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-base sm:text-sm" />
+            </label>
+            <p className="text-xs text-text-primary/60 sm:col-span-2">Sent from contact@lynvo.tech to {doc.client_email || "the client's email"} and their portal logins, in the LYNVO design.</p>
+            <div>
+              <SubmitButton pendingLabel="Sending…">Send email</SubmitButton>
+            </div>
+          </form>
+        </details>
+      )}
+
       {/* Next-step strip: the one thing most likely to happen next. */}
       <section className="mb-6 flex flex-wrap items-center gap-3 rounded-card border border-border bg-surface p-4">
         <p className="mr-auto text-sm text-text-primary/80">
@@ -196,7 +220,7 @@ export default async function BillingDocumentHub({
           {doc.status === "cancelled" && "Cancelled. It no longer counts toward receivables."}
         </p>
         {doc.status === "draft" && (
-          <StatusButton id={doc.id} status="sent" label={isQuote ? "Mark as sent" : "Issue invoice"} primary />
+          <StatusButton id={doc.id} status="sent" label={isQuote ? "Send to client" : "Issue & email invoice"} primary />
         )}
         {isQuote && doc.status === "sent" && <StatusButton id={doc.id} status="accepted" label="Mark accepted" primary />}
         {doc.status !== "cancelled" && doc.status !== "paid" && <StatusButton id={doc.id} status="cancelled" label="Cancel" />}

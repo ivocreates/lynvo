@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { printAccess } from "@/lib/print-access";
 import { requirePermission } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import { loadReceipt } from "@/lib/billing-view";
@@ -9,10 +10,10 @@ import PaymentReceipt from "@/components/documents/payment-receipt";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function ReceiptPrintPage({ params }: { params: { id: string } }) {
-  await requirePermission("billing.manage");
+export default async function ReceiptPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/receipt/${params.id}`, searchParams.rt, () => requirePermission("billing.manage"));
 
-  const [data, settings] = await Promise.all([loadReceipt(params.id), getBillingSettings()]);
+  const [data, settings] = await Promise.all([loadReceipt(params.id, access.db), getBillingSettings()]);
   if (!data) notFound();
 
   return (

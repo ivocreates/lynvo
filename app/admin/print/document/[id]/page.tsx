@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/db/server";
+import { printAccess } from "@/lib/print-access";
 import { requireTeamMember, hasRole } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import PrintButton from "@/components/admin/print-button";
@@ -10,10 +10,11 @@ import type { Recipient, StaffDocument } from "@/lib/documents";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function DocumentPrintPage({ params }: { params: { id: string } }) {
-  const profile = await requireTeamMember();
+export default async function DocumentPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/document/${params.id}`, searchParams.rt, () => requireTeamMember());
+  const profile = access.viewer;
 
-  const db = createClient();
+  const db = access.db;
   // RLS decides visibility: managers see drafts, recipients see issued documents.
   const { data } = await db.from("staff_documents").select("*").eq("id", params.id).maybeSingle();
 
@@ -46,7 +47,7 @@ export default async function DocumentPrintPage({ params }: { params: { id: stri
       }
     : null;
 
-  const backHref = hasRole(profile, "junior_partner") ? `/admin/documents/${doc.id}` : "/staff/documents";
+  const backHref = (profile ? hasRole(profile, "junior_partner") : false) ? `/admin/documents/${doc.id}` : "/staff/documents";
 
   return (
     <div className="min-h-screen bg-canvas-warm py-8 print:bg-white print:py-0">

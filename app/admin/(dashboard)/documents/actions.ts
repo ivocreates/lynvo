@@ -1,5 +1,6 @@
 "use server";
 
+import { emailHrDocumentIssued, inBackground } from "@/lib/deliver";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -251,6 +252,7 @@ export async function setDocumentStatus(formData: FormData) {
   if (error) redirect(`${redirectTo}?error=status`);
 
   await recordAudit("status_change", "staff_documents", id, { status });
+  if (status === "issued") inBackground(emailHrDocumentIssued(id));
 
   revalidatePath("/admin/documents");
   revalidatePath(`/admin/documents/${id}`);

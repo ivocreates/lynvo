@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/db/server";
 import { putFile, mediaUrl } from "@/lib/storage";
 import { sendEmail } from "@/lib/email";
+import { emailSignedLetter, inBackground } from "@/lib/deliver";
 import { getAppUrl } from "@/lib/env";
 import { sanitizePlacements, type Placement } from "@/lib/letters";
 import {
@@ -154,21 +155,8 @@ export async function signLetter(formData: FormData): Promise<Result> {
     metadata: { request: request.id, signer: request.signer_email, ip: network.ip, geo: geoStatus },
   });
 
-  if (request.created_by) {
-    const { data: creator } = await system.from("profiles").select("email").eq("id", request.created_by).maybeSingle();
-    if (creator?.email) {
-      await sendEmail({
-        to: String(creator.email),
-        subject: `Signed: ${letter.title} — ${name}`,
-        text: `${name} (${request.signer_email}) signed “${letter.title}” on ${new Date(signedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.\n\nThe signature is now on the letter: ${getAppUrl()}/admin/letters/${letter.id}`,
-      });
-    }
-  }
-  await sendEmail({
-    to: request.signer_email,
-    subject: `You signed: ${letter.title}`,
-    text: `Thank you, ${name.split(" ")[0]}. Your electronic signature on “${letter.title}” from LYNVO was recorded on ${new Date(signedAt).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" })} IST.\n\nIf you didn't sign this, reply to this email straight away.`,
-  });
+  // Signed letter (with its signature certificate) as a PDF to the signer and to the sender.
+  inBackground(emailSignedLetter(request.id));
 
   revalidatePath(`/admin/letters/${letter.id}`);
   revalidatePath(`/admin/print/letter/${letter.id}`);

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/db/server";
+import { emailHrDocumentSigned, inBackground } from "@/lib/deliver";
 import { requireTeamMember } from "@/lib/auth";
 import { deleteFile, mediaUrl, putFile } from "@/lib/storage";
 import type { SignatureMethod, SignatureMode } from "@/lib/documents";
@@ -20,12 +21,17 @@ export async function acknowledgeDocument(formData: FormData) {
   const db = createClient();
   // The trigger reverts every other column for non-managers; the .or() blocks
   // acknowledgement server-side until a required signature has been uploaded.
-  await db
+  const { data: accepted } = await db
     .from("staff_documents")
     .update({ acknowledged_at: new Date().toISOString() })
     .eq("id", id)
     .eq("recipient_id", profile.id)
-    .or("signature_required.eq.false,recipient_signed_at.not.is.null");
+    .is("acknowledged_at", null)
+    .or("signature_required.eq.false,recipient_signed_at.not.is.null")
+    .select("id");
+
+  // The signed PDF goes to the employee (and whoever issued it) by email.
+  if (accepted && (accepted as unknown[]).length > 0) inBackground(emailHrDocumentSigned(id));
 
   revalidatePath("/staff/documents");
 }

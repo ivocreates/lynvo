@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requirePermission, requireAdmin, recordAudit, getCurrentProfile } from "@/lib/auth";
 import { uploadImage } from "@/lib/storage";
+import { emailBillingDocument, emailReceipt, inBackground } from "@/lib/deliver";
 import {
   BILLING_SETTING_KEYS,
   MANUAL_STATUSES,
@@ -232,6 +233,8 @@ export async function setDocumentStatus(formData: FormData) {
   }
 
   await recordAudit("status_change", "billing_documents", id, { status });
+  // Marking a quote/invoice as sent emails it to the client with the PDF (untick "email the client" to skip).
+  if (status === "sent" && formData.get("notify") !== "0") inBackground(emailBillingDocument(id));
   revalidateBilling(id, client_id);
   redirect(withFlag(target, "saved=1"));
 }
@@ -483,6 +486,7 @@ export async function recordPayment(formData: FormData) {
   if (error || !payment) redirect(withFlag(target, `error=${encodeURIComponent("Could not record the payment.")}`));
 
   await recordAudit("payment", "billing_documents", documentId, { amount, method });
+  if (formData.get("email_receipt") !== "0") inBackground(emailReceipt((payment as { id: string }).id));
   revalidateBilling(documentId, invoice.client_id);
   redirect(withFlag(target, "paid=1"));
 }
@@ -877,4 +881,21 @@ function friendlyError(message: string) {
   if (message.includes("duplicate key")) return "That document number already exists.";
   if (message.includes("row-level security")) return "You do not have permission to do that.";
   return "Could not save. Please check the values and try again.";
+}
+
+
+/** "Email PDF" on a quote or invoice: to the client (and any extra addresses), with an optional note. */
+export async function emailBillingNow(formData: FormData) {
+  await requirePermission("billing.manage");
+  const id = String(formData.get("id") ?? "").trim();
+  if (!UUID.test(id)) return;
+  const extra = String(formData.get("to") ?? "")
+    .split(/[,;\s]+/)
+    .map((value) => value.trim())
+    .filter((value) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))
+    .slice(0, 10);
+  const note = String(formData.get("message") ?? "").trim().slice(0, 1500);
+  const ok = await emailBillingDocument(id, extra, note);
+  await recordAudit("email", "billing_documents", id, { extra: extra.length, ok });
+  redirect(withFlag(`/admin/billing/${id}`, ok ? "emailed=1" : `error=${encodeURIComponent("Could not email this document. Add the client's email first.")}`));
 }

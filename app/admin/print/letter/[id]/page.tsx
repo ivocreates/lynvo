@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/db/server";
+import { printAccess } from "@/lib/print-access";
 import { requirePermission } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import { sanitizePlacements, SHEET } from "@/lib/letters";
@@ -28,10 +28,10 @@ const PRINT_CSS = `
 }
 `;
 
-export default async function LetterPrintPage({ params }: { params: { id: string } }) {
-  await requirePermission("letters");
+export default async function LetterPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/letter/${params.id}`, searchParams.rt, () => requirePermission("letters"));
 
-  const db = createClient();
+  const db = access.db;
   const [{ data }, settings, { data: signedRows }] = await Promise.all([
     db.from("letters").select("*").eq("id", params.id).maybeSingle(),
     getBillingSettings(),

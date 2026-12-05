@@ -19,7 +19,7 @@ android {
         targetSdk 35
         versionCode versionCodeEnv
         versionName versionNameEnv
-        manifestPlaceholders = [hostName: "app.lynvo.studio", launchUrl: appUrl + "/auth/landing?source=android"]
+        manifestPlaceholders = [hostName: "app.lynvo.studio", launchUrl: appUrl + "/auth/landing?source=android&v=" + versionNameEnv]
         resValue "string", "app_name", "LYNVO"
         resValue "string", "asset_statements", "[{\\\"relation\\\": [\\\"delegate_permission/common.handle_all_urls\\\"], \\\"target\\\": {\\\"namespace\\\": \\\"web\\\", \\\"site\\\": \\\"" + appUrl + "\\\"}}]"
     }

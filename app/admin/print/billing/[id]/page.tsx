@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { printAccess } from "@/lib/print-access";
 import { requirePermission } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import { loadBillingView } from "@/lib/billing-view";
@@ -13,10 +14,10 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function BillingPrintPage({ params }: { params: { id: string } }) {
-  await requirePermission("billing.manage");
+export default async function BillingPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/billing/${params.id}`, searchParams.rt, () => requirePermission("billing.manage"));
 
-  const [view, settings] = await Promise.all([loadBillingView(params.id), getBillingSettings()]);
+  const [view, settings] = await Promise.all([loadBillingView(params.id, {}, access.db), getBillingSettings()]);
   if (!view) notFound();
 
   return (

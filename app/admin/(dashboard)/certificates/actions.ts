@@ -1,5 +1,6 @@
 "use server";
 
+import { emailCertificate, inBackground } from "@/lib/deliver";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -110,6 +111,7 @@ export async function issueCertificate(formData: FormData) {
     .eq("id", id);
 
   await recordAudit("issue", "certificates", id);
+  inBackground(emailCertificate(id));
 
   revalidatePath("/admin/certificates");
   revalidatePath("/staff/documents");
@@ -158,38 +160,10 @@ export async function sendCertificateEmail(formData: FormData) {
     redirect("/admin/certificates?sent=0");
   }
 
-  const baseUrl = getStudioUrl();
-  const printUrl = certificatePrintUrl(baseUrl, certificate.id);
-  const publicVerifyUrl = verifyUrl(baseUrl, certificate.code);
+  const ok = await emailCertificate(certificate.id);
+  if (ok) await recordAudit("email", "certificates", certificate.id, { to: certificate.recipient_email });
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: "LYNVO <notifications@lynvo.studio>",
-      to: certificate.recipient_email,
-      subject: `Your LYNVO certificate ${certificate.code}`,
-      text: [
-        `Hi ${certificate.recipient_name},`,
-        "",
-        "Your LYNVO certificate is ready.",
-        "",
-        `Download or print it here: ${printUrl}`,
-        `Public verification link: ${publicVerifyUrl}`,
-        "",
-        "LYNVO CREATIVE SOLUTIONS LLP",
-      ].join("\n"),
-    }),
-  });
-
-  if (response.ok) {
-    await recordAudit("email", "certificates", certificate.id, { to: certificate.recipient_email });
-  }
-
-  redirect(`/admin/certificates?sent=${response.ok ? "1" : "0"}`);
+  redirect(`/admin/certificates?sent=${ok ? "1" : "0"}`);
 }
 
 export async function saveCertificateSettings(

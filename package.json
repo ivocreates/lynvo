@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@cloudflare/puppeteer": "^2.0.1",
     "bcryptjs": "^3.0.3",
     "better-auth": "^1.7.25",
     "clsx": "^2.1.1",

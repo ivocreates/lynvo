@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/db/server";
+import { printAccess } from "@/lib/print-access";
 import { requirePermission } from "@/lib/auth";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import PrintButton from "@/components/admin/print-button";
@@ -9,10 +9,10 @@ import AgreementDocument, { type AgreementRecord } from "@/components/documents/
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 
-export default async function AgreementPrintPage({ params }: { params: { id: string } }) {
-  await requirePermission("clients.manage");
+export default async function AgreementPrintPage({ params, searchParams }: { params: { id: string }; searchParams: { rt?: string } }) {
+  const access = await printAccess(`/admin/print/agreement/${params.id}`, searchParams.rt, () => requirePermission("clients.manage"));
 
-  const db = createClient();
+  const db = access.db;
   const [{ data }, settings] = await Promise.all([
     db.from("client_agreements").select("*, clients(name)").eq("id", params.id).maybeSingle(),
     getBillingSettings(),

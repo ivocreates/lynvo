@@ -1,5 +1,6 @@
 "use server";
 
+import { emailAgreementSent, inBackground } from "@/lib/deliver";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
@@ -130,6 +131,7 @@ export async function setAgreementStatus(formData: FormData) {
   if (error) fail(`/admin/legal/${id}`, "Could not change the status.");
 
   await recordAudit("status_change", "client_agreements", id, { status });
+  if (status === "sent") inBackground(emailAgreementSent(id));
   revalidatePath("/admin/legal");
   revalidatePath(`/admin/legal/${id}`);
   revalidatePath("/client/documents");

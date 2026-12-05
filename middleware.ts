@@ -56,7 +56,10 @@ export async function middleware(request: NextRequest) {
 
   // Optimistic check only: pages still verify the session and role server-side.
   const guarded = /^\/(admin|staff|client)(\/|$)/.test(pathname);
-  const publicAdmin = ["/admin/login", "/admin/reset-password", "/admin/update-password"].includes(pathname);
+  const publicAdmin =
+    ["/admin/login", "/admin/reset-password", "/admin/update-password"].includes(pathname) ||
+    // PDF renderer: print pages verify the signed rt token themselves (lib/print-access.ts).
+    (pathname.startsWith("/admin/print/") && request.nextUrl.searchParams.has("rt"));
   if (guarded && !publicAdmin && !getSessionCookie(request)) {
     const login = request.nextUrl.clone();
     login.pathname = "/login";

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createAdminClient, createClient } from "@/lib/db/server";
 import { requireClient } from "@/lib/auth";
 import { AiUnavailable, draftReview } from "@/lib/ai";
+import { emailAgreementSigned, inBackground } from "@/lib/deliver";
 
 export type ReviewState = { ok: boolean; message: string };
 
@@ -58,6 +59,8 @@ export async function signAgreement(formData: FormData) {
 
   const db = createClient();
   const { data, error } = await db.rpc("client_sign_agreement", { agreement: id, signer, designation });
+  // Signed PDF to the client and to us.
+  if (!error && data) inBackground(emailAgreementSigned(id));
 
   revalidatePath("/client/documents");
   redirect(`/client/documents/${id}?${error || !data ? "error=sign" : "signed=1"}`);
