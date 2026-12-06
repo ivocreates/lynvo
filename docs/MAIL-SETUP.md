@@ -39,7 +39,20 @@ If **Mail** doesn't show in the sidebar right away, hard-refresh with **Ctrl + S
 
 Only do this after Step 1. The Worker must already have the mail receiver.
 
-### lynvo.studio
+**How it works:** every email to any @lynvo.studio or @lynvo.tech address goes to the Worker **lynvo**. The Worker files it in the app, then forwards a copy to **lynvo.tech@gmail.com**. Forwarding is already switched on for all 8 shared mailboxes. Personal mailboxes (ivo@, vidya@…) are **not** copied to Gmail, so they stay private.
+
+### 2a. Verify lynvo.tech@gmail.com (once, on lynvo.studio)
+
+Cloudflare only forwards to addresses that have been confirmed.
+
+1. Open <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/lynvo.studio/email/routing/addresses>
+2. **Add destination address** → `lynvo.tech@gmail.com` → Save.
+3. Open the lynvo.tech@gmail.com inbox → the email from Cloudflare → **Verify email address**.
+4. The address should now show **Verified**. Destination addresses are shared by the whole account, so lynvo.tech can use it too.
+
+Don't pick **Send to an email** for the catch-all. That would bypass the app, and the mailboxes would stay empty. Choose **Send to a Worker**, as below.
+
+### 2b. lynvo.studio
 
 1. Open <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/lynvo.studio/email/routing/overview>
 2. Click **Get started** or **Enable Email Routing**, then **Add records and enable**. This adds the MX and SPF records.
@@ -48,7 +61,7 @@ Only do this after Step 1. The Worker must already have the mail receiver.
    - **Custom addresses:** delete any rule that forwards to Gmail (for example `hello@` → Gmail). These rules take priority, so that mail would never reach the app.
    - **Catch-all address** → **Edit** → Action: **Send to a Worker** → Destination: **lynvo** → **Save**. The toggle must be **Enabled**.
 
-### lynvo.tech
+### 2c. lynvo.tech
 
 1. Open <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/lynvo.tech/email/routing/overview>, enable, then **Add records and enable**.
 2. Open the rules: <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/lynvo.tech/email/routing/routes>
@@ -57,7 +70,12 @@ Only do this after Step 1. The Worker must already have the mail receiver.
 
 ### Test
 
-From your Gmail, send one email to `hello@lynvo.studio` and one to `contact@lynvo.tech`. Within a minute they should be in <https://app.lynvo.studio/staff/mail>.
+From a **different** Gmail account (not lynvo.tech@gmail.com, because Gmail hides mail you sent yourself), send one email to `hello@lynvo.studio` and one to `anything@lynvo.tech`. Within a minute each should:
+
+- appear in <https://app.lynvo.studio/staff/mail> (the second one in contact@, the catch-all), **and**
+- arrive in the lynvo.tech@gmail.com inbox. Check Spam the first time and mark it **Not spam**.
+
+To change or stop the Gmail copy for one mailbox: <https://app.lynvo.studio/admin/mailboxes> → **Edit** → **Also forward to**.
 
 If nothing arrives, check the Worker logs and search for `[mail]`:
 <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/workers/services/view/lynvo/production/observability>
@@ -115,7 +133,7 @@ Who gets what (the full table is in `docs/MAILBOXES.md`):
 - **Narayan (developer):** support@, narayan@.
 - **Only admins:** security@, careers@, accounts@.
 
-**Optional copies in Gmail:** add your Gmail as a destination at <https://dash.cloudflare.com/474a8bd6d5757e5a16094a6c42c926ef/lynvo.studio/email/routing/addresses>, then click the link Cloudflare emails you. Then set **Also forward to** on that mailbox in <https://app.lynvo.studio/admin/mailboxes>.
+**Gmail copies:** all shared mailboxes forward to lynvo.tech@gmail.com (Step 2a). Reply from the app where you can, so the reply goes out from the LYNVO address and is saved in Sent.
 
 ---
 
@@ -125,6 +143,7 @@ Who gets what (the full table is in `docs/MAILBOXES.md`):
 | --- | --- |
 | Mail isn't in the sidebar | Step 1 isn't done, or hard-refresh (Ctrl + Shift + R). |
 | The sender gets a bounce | Email Routing isn't enabled on that domain, or the catch-all isn't set to the Worker **lynvo**. |
+| Mail is in the app but not in Gmail | lynvo.tech@gmail.com isn't verified yet (Step 2a), or Gmail put it in Spam. Worker logs show `[mail] forward … failed`. |
 | Mail goes to Gmail, not the app | An old custom address rule is still there. Delete it (Step 2). |
 | "Resend refused to send from …" | That domain isn't verified in Resend (Step 3). |
 | Replies land in spam | Add DMARC and keep one SPF record (Step 4). |
