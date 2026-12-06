@@ -3,7 +3,11 @@ import SectionStamp from "@/components/ui/section-stamp";
 import ArchiveCard from "@/components/ui/archive-card";
 import { getStats, getTeamMembers } from "@/lib/queries";
 
-export const metadata = { title: "About" };
+export const metadata = {
+  title: "About LYNVO — Founded by Ivo Pereira",
+  description: "LYNVO Creative Solutions LLP is a design, development and cybersecurity studio founded by Ivo Pereira, with designated partners Ivo Pereira and Pritesh Naik.",
+  alternates: { canonical: "/about" },
+};
 
 export default async function AboutPage() {
   const [stats, team] = await Promise.all([getStats(), getTeamMembers()]);
@@ -18,6 +22,9 @@ export default async function AboutPage() {
           <p className="mt-6 max-w-2xl text-text-primary/80">
             Lynvo was founded by Ivo Pereira, a Full-Stack Developer, Cybersecurity Analyst, and Web3 Engineer from Sawantwadi, India.
             The studio exists to bridge the gap between strong ideas and dependable execution.
+          </p>
+          <p className="mt-4 max-w-2xl text-text-primary/80">
+            LYNVO Creative Solutions LLP is owned by its designated partners, Ivo Pereira (founder) and Pritesh Naik (co-founder).
           </p>
           <p className="mt-4 max-w-2xl text-text-primary/80">
             We work across design, development, security, and growth so the same team that shapes the idea can also ship, harden, and evolve it.
@@ -52,13 +59,17 @@ export default async function AboutPage() {
           <ArchiveCard title="Founder" meta="THE PERSON BEHIND LYNVO">
             {founder ? (
               <div>
-                <p>{founder.display_name}</p>
+                <p className="font-medium text-ink-900">{founder.display_name}</p>
+                <p className="section-stamp mt-1">Founder &amp; Designated Partner</p>
                 <p className="mt-2 text-sm text-text-primary/80">{founder.bio}</p>
                 {founder.skills?.length ? <p className="mt-3 text-xs uppercase tracking-[0.18em] text-brand-700">{founder.skills.join(" / ")}</p> : null}
               </div>
             ) : (
               <p>No active team members yet.</p>
             )}
+          </ArchiveCard>
+          <ArchiveCard title="Ownership" meta="LYNVO CREATIVE SOLUTIONS LLP">
+            <p>Designated partners: Ivo Pereira and Pritesh Naik.</p>
           </ArchiveCard>
           <ArchiveCard title="Approach" meta="WHAT WE BELIEVE">
             <p>

@@ -4,7 +4,12 @@ import ArchiveCard from "@/components/ui/archive-card";
 import ProjectCta from "@/components/ui/project-cta";
 import { getFaqs, getServices, getSiteSettings, settingsMap } from "@/lib/queries";
 
-export const metadata = { title: "Services" };
+export const metadata = {
+  title: "Services — Web Development, Custom Software, Design & Cybersecurity",
+  description:
+    "Website and web app development, custom software, mobile apps, brand identity and graphic design, SEO, and VAPT security testing for businesses in India and worldwide.",
+  alternates: { canonical: "/services" },
+};
 
 const PROCESS = [
   ["01", "Discover", "We learn your business, goals, audience, and competition — a complete picture before a single line of code."],

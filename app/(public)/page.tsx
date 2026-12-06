@@ -7,6 +7,7 @@ import SectionStamp from "@/components/ui/section-stamp";
 import Hero from "@/components/home/hero";
 import ArchiveCard from "@/components/ui/archive-card";
 import ProjectCta from "@/components/ui/project-cta";
+import WorkPending from "@/components/work/work-pending";
 import {
   getProjects,
   getReviews,
@@ -42,16 +43,38 @@ const launchSteps = [
   },
 ];
 
-const stackGroups = [
-  { label: "Frontend", items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Framer Motion"] },
-  { label: "Backend", items: ["Node.js", "Python", "Laravel", "Firebase", "REST / GraphQL"] },
-  { label: "Security", items: ["VAPT", "OWASP Top 10", "Burp Suite", "Cisco CCST"] },
-  { label: "Tools", items: ["Git", "Docker", "Stripe", "Resend", "Sentry"] },
+/** Defaults; each group can be overridden in Site copy (comma separated). */
+const STACK_GROUPS = [
+  {
+    key: "stack_web",
+    label: "Websites & software",
+    items: ["React", "Next.js", "TypeScript", "Tailwind CSS", "Node.js", "Python", "PHP / Laravel", "WordPress", "Shopify", "Flutter", "PostgreSQL", "MySQL", "Firebase", "REST / GraphQL", "Solidity"],
+  },
+  {
+    key: "stack_design",
+    label: "Graphic design",
+    items: ["Figma", "Adobe Photoshop", "Illustrator", "InDesign", "After Effects", "Premiere Pro", "Lightroom", "Canva"],
+  },
+  {
+    key: "stack_security",
+    label: "Cybersecurity",
+    items: ["VAPT", "OWASP Top 10", "Burp Suite", "OWASP ZAP", "Nmap", "Metasploit", "Wireshark", "Nessus", "Kali Linux", "Cisco CCST"],
+  },
+  {
+    key: "stack_tools",
+    label: "Cloud, SEO & tools",
+    items: ["Cloudflare", "AWS", "Vercel", "Docker", "Git / GitHub", "Google Analytics", "Search Console", "Razorpay / Stripe", "Resend", "Sentry"],
+  },
 ];
 
 function settingsObject(rows: { key: string; value: { text?: string } | null }[]) {
   return settingsMap(rows);
 }
+
+export const metadata = {
+  title: { absolute: "LYNVO — Web Development, Custom Software, Graphic Design & Cybersecurity" },
+  alternates: { canonical: "/" },
+};
 
 export default async function HomePage() {
   const techUrl = siteForHost(headers().get("host")) === "any" ? "/tech" : getTechUrl();
@@ -70,7 +93,10 @@ export default async function HomePage() {
   const featuredProjects = projects.filter((project) => project.featured).slice(0, 4);
   const featuredReview = reviews[0];
   const founder = team[0];
-  const heroKicker = settings.hero_kicker || "LYNVO STUDIO / LAUNCH YOUR NEXT VENTURE ONLINE";
+  const stackGroups = STACK_GROUPS.map((group) => ({
+    label: group.label,
+    items: settings[group.key] ? settings[group.key].split(",").map((item) => item.trim()).filter(Boolean) : group.items,
+  }));
   const heroHeadline = settings.hero_headline || "Launch your next venture online — and keep it growing.";
   const heroDescription =
     settings.hero_description ||
@@ -81,7 +107,6 @@ export default async function HomePage() {
   return (
     <div>
       <Hero
-        kicker={heroKicker}
         headline={heroHeadline}
         description={heroDescription}
         primaryCta={heroPrimary}
@@ -144,10 +169,17 @@ export default async function HomePage() {
         <SectionStamp label="SELECTED WORK" />
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h2 className="font-display text-2xl font-semibold text-ink-900">Recent projects</h2>
-          <Link href="/archive" className="text-sm font-medium text-brand-700 underline-offset-4 hover:underline">
-            Full archive
-          </Link>
+          {projects.length > 0 && (
+            <Link href="/archive" className="text-sm font-medium text-brand-700 underline-offset-4 hover:underline">
+              Full archive
+            </Link>
+          )}
         </div>
+        {projects.length === 0 ? (
+          <div className="mt-8">
+            <WorkPending />
+          </div>
+        ) : (
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {(featuredProjects.length > 0 ? featuredProjects : projects).slice(0, 4).map((project) => {
             const content = project.content as { challenge?: string; outcome?: string; stack?: string[] } | null;
@@ -165,6 +197,7 @@ export default async function HomePage() {
             );
           })}
         </div>
+        )}
       </section>
 
       <section className="container-page py-16">
@@ -207,11 +240,14 @@ export default async function HomePage() {
                   </div>
                   <div>
                     <p className="font-display text-xl font-semibold text-ink-900">{founder.display_name}</p>
-                    <p className="section-stamp mt-1">{founder.role}</p>
+                    <p className="section-stamp mt-1">Founder &amp; Designated Partner</p>
                   </div>
                 </div>
                 <p className="mt-4 text-sm leading-6 text-text-primary/80">{founder.bio}</p>
                 {founder.skills?.length ? <p className="mt-4 text-xs uppercase tracking-[0.2em] text-brand-700">{founder.skills.join(" / ")}</p> : null}
+                <p className="mt-4 text-xs text-text-primary/60">
+                  LYNVO Creative Solutions LLP · Designated partners: Ivo Pereira &amp; Pritesh Naik
+                </p>
                 <div className="mt-5 flex flex-wrap gap-3 text-sm">
                   {socialLinks.map((link) => (
                     <a key={link.id} href={link.url} target="_blank" rel="noreferrer" className="rounded-card border border-border px-3 py-2 hover:bg-canvas-warm">

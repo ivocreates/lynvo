@@ -28,7 +28,18 @@ function SendButton() {
   );
 }
 
-export default function OutreachComposer({ leadId, email, whatsappBase }: { leadId: string; email: string | null; whatsappBase: string | null }) {
+export default function OutreachComposer({
+  leadId,
+  email,
+  whatsappBase,
+  mailboxes = [],
+}: {
+  leadId: string;
+  email: string | null;
+  whatsappBase: string | null;
+  /** LYNVO mailboxes this person can send from; the first is the default. */
+  mailboxes?: { id: string; address: string }[];
+}) {
   const [state, action] = useFormState<DraftState, FormData>(draftLeadMessage, { ok: false, message: "", draft: null, channel: "email" });
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
@@ -78,8 +89,19 @@ export default function OutreachComposer({ leadId, email, whatsappBase }: { lead
               <textarea name="body" value={body} onChange={(event) => setBody(event.target.value)} rows={9} className={FIELD} aria-label="Email" maxLength={8000} />
               {email ? (
                 <div className="flex flex-wrap items-center gap-3">
+                  {mailboxes.length > 0 && (
+                    <select name="mailbox_id" defaultValue={mailboxes[0].id} aria-label="Send from" className={`${FIELD} w-auto`}>
+                      {mailboxes.map((box) => (
+                        <option key={box.id} value={box.id}>
+                          From {box.address}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <SendButton />
-                  <span className="text-xs text-text-primary/60">To {email} · replies come to your email · logged on the timeline</span>
+                  <span className="text-xs text-text-primary/60">
+                    To {email} · {mailboxes.length > 0 ? "replies arrive in Mail" : "replies come to your email"} · logged on the timeline
+                  </span>
                 </div>
               ) : (
                 <p className="text-xs text-warning">Add the lead&apos;s email (Edit lead details) to send from here.</p>

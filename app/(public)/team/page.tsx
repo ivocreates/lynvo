@@ -4,7 +4,7 @@ import TeamCard from "@/components/ui/team-card";
 import ProjectCta from "@/components/ui/project-cta";
 import { getSiteSettings, getSocialLinks, getTeamMembers, settingsMap } from "@/lib/queries";
 
-export const metadata = { title: "Team" };
+export const metadata = { title: "Team", description: "The designers, developers and security specialists behind LYNVO.", alternates: { canonical: "/team" } };
 
 export default async function TeamPage() {
   const [team, socialLinks, settingsRows] = await Promise.all([

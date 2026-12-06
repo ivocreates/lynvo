@@ -1,9 +1,10 @@
 import Link from "next/link";
 import SectionStamp from "@/components/ui/section-stamp";
 import { WorkCard } from "@/components/work/work-media";
+import WorkPending from "@/components/work/work-pending";
 import { getProjects, getWorkCategories } from "@/lib/queries";
 
-export const metadata = { title: "Work", description: "Websites, landing pages, brand identities and design work by LYNVO." };
+export const metadata = { title: "Work", description: "Websites, landing pages, brand identities and design work by LYNVO.", alternates: { canonical: "/archive" } };
 
 export default async function ArchivePage({ searchParams }: { searchParams: { category?: string } }) {
   const [projects, categories] = await Promise.all([getProjects(), getWorkCategories()]);
@@ -19,7 +20,7 @@ export default async function ArchivePage({ searchParams }: { searchParams: { ca
         <div>
           <h1 className="font-display text-3xl font-semibold text-ink-900 sm:text-4xl">{active ? active.label : "Case studies"}</h1>
           <p className="mt-4 max-w-2xl text-text-primary/80">
-            {active?.description ?? "Websites you can visit, identities and designs you can browse — work we've shipped for real businesses."}
+            {active?.description ?? (projects.length > 0 ? "Websites you can visit, identities and designs you can browse — work we've shipped for real businesses." : "Websites, brand identities, software and security work for real businesses.")}
           </p>
         </div>
       </div>
@@ -41,13 +42,17 @@ export default async function ArchivePage({ searchParams }: { searchParams: { ca
         </nav>
       )}
 
-      <div className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-        {shown.length > 0 ? (
-          shown.map((project) => <WorkCard key={project.id} project={project} href={`/archive/${project.slug}`} />)
-        ) : (
-          <p className="text-sm text-text-primary/60">No published work here yet.</p>
-        )}
-      </div>
+      {shown.length > 0 ? (
+        <div className="mt-10 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {shown.map((project) => (
+            <WorkCard key={project.id} project={project} href={`/archive/${project.slug}`} />
+          ))}
+        </div>
+      ) : (
+        <div className="mt-10">
+          <WorkPending />
+        </div>
+      )}
     </div>
   );
 }

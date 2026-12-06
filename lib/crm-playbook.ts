@@ -47,6 +47,28 @@ export const PITCHES = [
     close:
       "Could we book a 20-minute call this week where you show us the process? We'll come back with a clear scope and price — no obligation.",
   },
+  {
+    key: "international",
+    title: "International clients (UK, US, UAE, Australia, Europe)",
+    audience: "Small agencies needing a white-label dev/design partner, startups, e-commerce brands, clinics and consultants abroad",
+    opener:
+      "Hi {contact}, I'm {me} from LYNVO, a design, development and security studio in India. We work with businesses abroad on websites, custom software and security checks, in your time zone. Is now a bad time for a two-minute intro?",
+    discovery: [
+      "Who builds and looks after your website or software today, in-house or an agency?",
+      "Is there a project you've put off because local quotes were too high or too slow?",
+      "Do you ever need extra design or development hands at short notice?",
+      "How important is overlap with your working hours, and which hours?",
+    ],
+    value: [
+      "One team for design, development and security, so nothing falls between vendors",
+      "Fixed-scope quotes in your currency, with an advance and a balance",
+      "Calls in your business hours; written updates every week",
+      "You own the code, designs and accounts we set up",
+      "White-label option for agencies: we build, you keep the client relationship",
+    ],
+    close:
+      "Would a 20-minute video call next week work? I'll bring two or three ideas specific to {company}, and you can tell me if any are worth a quote.",
+  },
 ];
 
 export const OBJECTIONS = [
@@ -123,6 +145,65 @@ export const MESSAGE_TEMPLATES = [
       "Subject: Replacing spreadsheets at {company}\n\nHi {contact},\n\nMany growing businesses we talk to run billing, stock or bookings on spreadsheets and WhatsApp. LYNVO Tech builds simple custom software around the way your team already works — and you own it.\n\nIf you could fix one time-consuming process this quarter, what would it be? I'd be glad to share how we'd approach it.\n\nBest,\n{me}\nLYNVO Tech · lynvo.tech",
   },
 ];
+
+MESSAGE_TEMPLATES.push(
+  {
+    key: "email_international",
+    channel: "Email",
+    title: "Cold email (international)",
+    body:
+      `Subject: Design & development help for {company}
+
+Hi {contact},
+
+I'm {me} from LYNVO, a studio in India that designs and builds websites and custom software, and runs security checks, for businesses abroad.
+
+I had a look at {company} and noted one or two improvements worth a conversation. We quote fixed prices in your currency, meet in your business hours, and you own everything we build.
+
+Would a 20-minute call next week be useful?
+
+Best regards,
+{me}
+LYNVO Creative Solutions LLP · lynvo.studio
+
+If this isn't relevant, just reply "no thanks" and I won't email again.`,
+  },
+  {
+    key: "email_agency_whitelabel",
+    channel: "Email",
+    title: "White-label partnership (agencies abroad)",
+    body:
+      `Subject: Extra build capacity for {company}
+
+Hi {contact},
+
+Agencies we speak to often turn down or delay projects because their developers and designers are fully booked. LYNVO works as a white-label partner: we design and build under your brand, you keep the client relationship.
+
+Websites, web apps, brand assets and security testing, quoted per project, with calls in your working hours.
+
+Would you be open to a short call to see if we're a fit for overflow work?
+
+Best regards,
+{me}
+LYNVO · lynvo.studio
+
+Not relevant? Reply "no thanks" and I'll take you off my list.`,
+  },
+  {
+    key: "email_follow_up_international",
+    channel: "Email",
+    title: "Follow-up (international, day 4)",
+    body:
+      `Subject: Re: Design & development help for {company}
+
+Hi {contact},
+
+Just floating this back to the top of your inbox. If timing's the issue, I'm happy to reconnect next quarter. If there's someone better to speak to, a name would be much appreciated.
+
+Thanks,
+{me}`,
+  }
+);
 
 export const RESEARCH_CHECKLIST = [
   "Google the business + city: do they have a website? Does it work on mobile?",

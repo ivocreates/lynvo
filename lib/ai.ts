@@ -232,7 +232,7 @@ export function draftOutreach(input: {
   channel: "email" | "whatsapp" | "call_script";
   goal: string;
   sender: string;
-  lead: { company: string; contact_name: string | null; industry: string | null; city: string | null; website: string | null; interests: string[]; notes: string | null; research_notes: string | null };
+  lead: { company: string; contact_name: string | null; industry: string | null; city: string | null; country?: string | null; website: string | null; interests: string[]; notes: string | null; research_notes: string | null };
 }) {
   const channelRule =
     input.channel === "email"
@@ -241,15 +241,20 @@ export function draftOutreach(input: {
         ? "Write a WhatsApp message under 70 words, friendly and respectful, no hashtags, at most one emoji. No subject."
         : "Write a natural phone call script: opener, two discovery questions, a short pitch tied to their problems, handling 'send details on WhatsApp' and 'not interested', and closing for a meeting. No subject.";
   const lead = input.lead;
+  const abroad = Boolean(lead.country && !/^(india|in|bharat)$/i.test(lead.country.trim()));
+  const language = abroad
+    ? `The business is in ${lead.country}. Write in clear, natural business English for that market (no Indian idioms, no rupee prices). Mention we work remotely across time zones and can meet in their business hours. End cold emails with one polite opt-out line.`
+    : "Write in simple Indian English.";
   return structured({
     schema: outreachSchema,
-    system: COMPANY_CONTEXT + " Write in simple Indian English. Be honest: never invent facts, prices, results or client names.",
+    system: COMPANY_CONTEXT + ` ${language} Be honest: never invent facts, prices, results or client names.`,
     instructions: `${channelRule}\nGoal: ${input.goal || "book a short meeting with our partners"}.\nSign off as ${input.sender} from LYNVO.`,
     data: [
       `Business: ${lead.company}`,
       lead.contact_name && `Contact: ${lead.contact_name}`,
       lead.industry && `Industry: ${lead.industry}`,
       lead.city && `City: ${lead.city}`,
+      lead.country && `Country: ${lead.country}`,
       lead.website && `Website / social: ${lead.website}`,
       lead.interests.length && `Likely needs: ${lead.interests.join(", ")}`,
       lead.research_notes && `Research: ${lead.research_notes}`,

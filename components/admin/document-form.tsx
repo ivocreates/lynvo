@@ -32,8 +32,11 @@ export default function DocumentForm({
   action,
   submitLabel,
   referenceSuggestion,
+  defaultRecipientId,
 }: {
   doc?: StaffDocument;
+  /** Pre-selects the recipient (People page → "New document for …"). */
+  defaultRecipientId?: string;
   people: { id: string; label: string }[];
   action: (formData: FormData) => void;
   submitLabel: string;
@@ -120,7 +123,7 @@ export default function DocumentForm({
               <select
                 id="recipient_id"
                 name="recipient_id"
-                defaultValue={doc?.recipient_id ?? ""}
+                defaultValue={doc?.recipient_id ?? defaultRecipientId ?? ""}
                 className={FIELD_CLASS}
               >
                 <option value="">Nobody in particular</option>

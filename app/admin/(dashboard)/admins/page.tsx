@@ -8,6 +8,7 @@ import ConfirmSubmit from "@/components/admin/confirm-submit";
 import Flash from "@/components/admin/flash";
 import TeamWebsiteOverview, { type TeamPerson } from "@/components/team/team-website-overview";
 import WebsiteProfileEditor from "@/components/team/website-profile-editor";
+import PersonDocuments, { type PersonDocs } from "@/components/team/person-documents";
 import { deleteStaff, updateStaffAccess, updateStaffDetails } from "./actions";
 
 const FIELD_CLASS =
@@ -34,6 +35,32 @@ export default async function PeoplePage({ searchParams }: { searchParams: { sav
   if (websiteError) ({ data } = await db.from("profiles").select(BASE_COLUMNS).order("created_at", { ascending: true }));
 
   const people = ((data ?? []) as Record<string, any>[]).filter((person) => person.role !== "client");
+  // Documents per person, loaded once for the whole page.
+  const [{ data: docRows }, { data: certRows }, { data: requestRows }] = await Promise.all([
+    db
+      .from("staff_documents")
+      .select("id, title, doc_type, status, audience, recipient_id, issue_date, signature_required, recipient_signed_at, acknowledged_at")
+      .neq("status", "archived")
+      .order("issue_date", { ascending: false }),
+    db.from("certificates").select("id, code, cert_type, status, recipient_id, recipient_email, issued_on").order("created_at", { ascending: false }),
+    db.from("signature_requests").select("id, letter_id, signer_email, status, created_at, letters(title)").order("created_at", { ascending: false }),
+  ]);
+  const staffDocs = (docRows ?? []) as (PersonDocs["staff"][number] & { recipient_id: string | null })[];
+  const certs = (certRows ?? []) as (PersonDocs["certificates"][number] & { recipient_id: string | null; recipient_email: string | null })[];
+  const requests = (requestRows ?? []) as { id: string; letter_id: string; signer_email: string; status: string; created_at: string; letters: { title: string } | null }[];
+  const docsFor = (person: Record<string, any>): PersonDocs => {
+    const email = String(person.email ?? "").toLowerCase();
+    const applies = (audience: string) =>
+      audience === "team" || (audience === "employees" && person.role !== "intern") || (audience === "interns" && person.role === "intern");
+    return {
+      staff: staffDocs.filter((doc) => (doc.audience === "individual" ? doc.recipient_id === person.id : doc.status === "issued" && applies(doc.audience))),
+      certificates: certs.filter((cert) => cert.recipient_id === person.id || (email && cert.recipient_email?.toLowerCase() === email)),
+      letters: requests
+        .filter((request) => request.signer_email?.toLowerCase() === email)
+        .map((request) => ({ id: request.id, letter_id: request.letter_id, title: request.letters?.title ?? "Letter", status: request.status, created_at: request.created_at })),
+    };
+  };
+
   const managers = people.filter((person) =>
     ["junior_partner", "admin", "senior_partner", "super_admin"].includes(person.role)
   );
@@ -86,6 +113,10 @@ export default async function PeoplePage({ searchParams }: { searchParams: { sav
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs sm:gap-3">
                   {person.title && <span className="text-text-primary/70">{person.title}</span>}
+                  {(() => {
+                    const count = (({ staff, certificates, letters }) => staff.length + certificates.length + letters.length)(docsFor(person));
+                    return count > 0 ? <span className="rounded-card bg-canvas-warm px-2 py-1 font-mono uppercase text-text-primary/70">{count} docs</span> : null;
+                  })()}
                   {person.show_on_website && (
                     <span className="rounded-card bg-success/10 px-2 py-1 font-mono uppercase text-success">on website</span>
                   )}
@@ -297,6 +328,8 @@ export default async function PeoplePage({ searchParams }: { searchParams: { sav
                   )}
                 </div>
               </div>
+
+              <PersonDocuments personId={person.id} name={person.display_name ?? person.email} docs={docsFor(person)} />
 
               {canPublish && !websiteError && <WebsiteProfileEditor person={person as TeamPerson} />}
             </details>

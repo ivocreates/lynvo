@@ -3,7 +3,8 @@
 import { useFormState } from "react-dom";
 import { updateOwnProfile, type ProfileState } from "@/app/staff/profile/actions";
 import SubmitButton from "@/components/admin/submit-button";
-import { SOCIAL_FIELDS } from "@/lib/team-profile";
+import { SOCIAL_FIELDS, extraLinks } from "@/lib/team-profile";
+import ExtraLinksFields from "@/components/team/extra-links-fields";
 
 const initialState: ProfileState = { ok: false, message: "" };
 
@@ -83,6 +84,7 @@ export default function StaffProfileForm({
             />
           </div>
         ))}
+        <ExtraLinksFields initial={extraLinks(defaults.social)} />
       </fieldset>
 
       <SubmitButton pendingLabel="Saving...">Save profile</SubmitButton>

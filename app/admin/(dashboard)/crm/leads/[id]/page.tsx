@@ -26,6 +26,7 @@ import CopyButton from "@/components/admin/copy-button";
 import { convertLead, deleteLead, logActivity, setLeadStatus, updateLead } from "../../actions";
 import { scheduleMeeting, updateDeal } from "../../deal-actions";
 import OutreachComposer from "@/components/crm/outreach-composer";
+import { mailboxesFor } from "@/lib/mail";
 import { PROJECT_STAGES, PROJECT_STAGE_LABELS, PROJECT_STAGE_TONES } from "@/lib/company";
 import { isoToIst } from "@/lib/calendar";
 
@@ -54,6 +55,14 @@ export default async function LeadPage({
   const profile = await requirePermission("crm");
   const canQuote = await can(profile, "billing.manage");
   const isAdmin = hasRole(profile, "admin");
+  // Outreach goes from sales@ / hello@ first, then the rest (your own address included).
+  const outreachRank = (address: string) => {
+    const index = ["sales", "hello"].indexOf(address.split("@")[0]);
+    return index === -1 ? 9 : index;
+  };
+  const outreachMailboxes = (await mailboxesFor(profile))
+    .sort((a, b) => outreachRank(a.address) - outreachRank(b.address))
+    .map(({ id, address }) => ({ id, address }));
 
   const db = createClient();
   const [{ data: row }, { data: activityRows }, { data: ownerRows }] = await Promise.all([
@@ -91,6 +100,7 @@ export default async function LeadPage({
     meeting: "Pick a date and time for the meeting.",
     email: "Add a subject, a message and the lead's email first.",
     send: "The email could not be sent. Check the email settings and try again.",
+    mailbox: "Could not send from that mailbox. Its domain may not be verified in Resend yet (see docs/MAILBOXES.md).",
   };
   const meeting = lead.meeting_at ? isoToIst(lead.meeting_at) : null;
   const success = searchParams.saved === "meeting"
@@ -457,7 +467,12 @@ export default async function LeadPage({
             <h2 className="font-display text-lg font-semibold text-ink-900">✨ Outreach with AI</h2>
             <p className="mt-1 text-xs text-text-primary/60">Uses your research notes on this lead. Always read and edit before sending.</p>
             <div className="mt-3">
-              <OutreachComposer leadId={lead.id} email={lead.email ?? null} whatsappBase={wa ? wa.split("?")[0] : null} />
+              <OutreachComposer
+                leadId={lead.id}
+                email={lead.email ?? null}
+                whatsappBase={wa ? wa.split("?")[0] : null}
+                mailboxes={outreachMailboxes}
+              />
             </div>
           </section>
 

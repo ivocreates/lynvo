@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import logo from "@/assets/logo/Horizontal Logo/Light/Horizontal Logo Light Mode.png";
 import { getTechUrl } from "@/lib/env";
-import { getSiteSettings, settingsMap } from "@/lib/queries";
+import { getSiteSettings, getSocialLinks, settingsMap } from "@/lib/queries";
+import JsonLd from "@/components/seo/json-ld";
+import { organizationJsonLd } from "@/lib/seo";
 import { studioHref, techHref } from "@/lib/tech-site";
 
 
@@ -18,13 +20,24 @@ export const metadata: Metadata = {
   },
   description:
     "LYNVO Tech builds custom business software, web apps and AI automation for small businesses, and protects them with VAPT, security audits and monitoring.",
-  keywords: ["custom software", "small business software", "VAPT", "cybersecurity", "web application development", "AI automation", "India"],
-  alternates: { canonical: "/" },
+  keywords: [
+    "custom software development",
+    "custom software company",
+    "small business software",
+    "web application development",
+    "VAPT services",
+    "penetration testing",
+    "cybersecurity company",
+    "AI automation",
+    "software development company in India",
+  ],
   openGraph: { siteName: "LYNVO Tech", type: "website" },
 };
 
 export default async function TechLayout({ children }: { children: React.ReactNode }) {
-  const settings = settingsMap(await getSiteSettings());
+  const [settingsRows, social] = await Promise.all([getSiteSettings(), getSocialLinks()]);
+  const settings = settingsMap(settingsRows);
+  const techUrl = getTechUrl().replace(/\/$/, "");
   const links = [
     { href: techHref("/services"), label: "Services" },
     { href: techHref("/products"), label: "Solutions" },
@@ -35,6 +48,16 @@ export default async function TechLayout({ children }: { children: React.ReactNo
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas-warm">
+      <JsonLd
+        data={organizationJsonLd({
+          url: `${techUrl}/`,
+          name: "LYNVO Tech",
+          description: "Custom software development, web applications, AI automation and cybersecurity (VAPT) for small businesses in India and worldwide.",
+          email: contactEmail || undefined,
+          logo: `${techUrl}/icons/icon-512.png`,
+          social,
+        })}
+      />
       <header className="sticky top-0 z-40 border-b border-white/10 bg-ink-900/95 text-text-inverse backdrop-blur">
         <nav className="container-page flex h-16 items-center justify-between gap-6">
           <Link href={techHref("/")} className="flex items-center gap-2">

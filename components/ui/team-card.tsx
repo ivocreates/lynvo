@@ -9,6 +9,7 @@ const SOCIAL_LABELS: Record<string, string> = {
   website: "Website",
   dribbble: "Dribbble",
   behance: "Behance",
+  youtube: "YouTube",
 };
 
 /** Portrait card for the team page: uploaded photo, or initials when there is none. */

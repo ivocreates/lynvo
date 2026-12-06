@@ -5,6 +5,9 @@ import SectionStamp from "@/components/ui/section-stamp";
 import ProjectCta from "@/components/ui/project-cta";
 import { createClient } from "@/lib/db/server";
 import { getServices, getSiteSettings, settingsMap } from "@/lib/queries";
+import { getStudioUrl } from "@/lib/env";
+import JsonLd from "@/components/seo/json-ld";
+import { breadcrumbJsonLd, faqJsonLd, serviceJsonLd, serviceSeo } from "@/lib/seo";
 
 type ServiceContent = {
   intro?: string;
@@ -29,9 +32,15 @@ async function loadService(slug: string) {
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const service = await loadService(params.slug);
   if (!service) return { title: "Service" };
+  const seo = serviceSeo(service.slug);
+  const title = service.seo_title || seo?.title || service.title;
+  const description = service.seo_description || seo?.description || service.excerpt || undefined;
   return {
-    title: service.seo_title || service.title,
-    description: service.seo_description || service.excerpt || undefined,
+    title,
+    description,
+    keywords: seo?.keywords,
+    alternates: { canonical: `/services/${service.slug}` },
+    openGraph: { title, description, type: "website", url: `/services/${service.slug}`, ...(service.image_url ? { images: [service.image_url] } : {}) },
   };
 }
 
@@ -48,6 +57,11 @@ export default async function ServiceDetailPage({ params }: { params: { slug: st
   const content = (service.content ?? null) as ServiceContent | null;
   const related = allServices.filter((item) => item.slug !== service.slug).slice(0, 3);
   const quoteHref = `/contact?type=quote&service=${service.slug}`;
+  const seo = serviceSeo(service.slug);
+  // FAQs written in the CMS, else the defaults from lib/seo.ts (shown on the page, so the FAQ markup is honest).
+  const faqs = content?.faqs?.length ? content.faqs : seo?.faqs ?? [];
+  const siteUrl = getStudioUrl().replace(/\/$/, "");
+  const pageUrl = `${siteUrl}/services/${service.slug}`;
 
   return (
     <div>
@@ -134,11 +148,11 @@ export default async function ServiceDetailPage({ params }: { params: { slug: st
           </section>
         ) : null}
 
-        {content?.faqs?.length ? (
+        {faqs.length ? (
           <section className="mt-12">
             <h2 className="font-display text-xl font-semibold text-ink-900">Questions about this service</h2>
             <div className="mt-4 max-w-3xl divide-y divide-border rounded-card border border-border bg-surface">
-              {content.faqs.map((faq) => (
+              {faqs.map((faq) => (
                 <details key={faq.question} className="p-5">
                   <summary className="cursor-pointer list-none font-display text-base font-semibold text-ink-900 marker:content-none">
                     {faq.question}
@@ -168,6 +182,24 @@ export default async function ServiceDetailPage({ params }: { params: { slug: st
           </section>
         )}
       </div>
+
+      <JsonLd
+        data={serviceJsonLd({
+          url: pageUrl,
+          siteUrl,
+          name: service.title,
+          description: service.seo_description || seo?.description || service.excerpt || service.title,
+          serviceType: service.title,
+        })}
+      />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          { name: "Home", url: `${siteUrl}/` },
+          { name: "Services", url: `${siteUrl}/services` },
+          { name: service.title, url: pageUrl },
+        ])}
+      />
+      {faqs.length > 0 && <JsonLd data={faqJsonLd(faqs)} />}
 
       <ProjectCta
         contactEmail={settings.contact_email}

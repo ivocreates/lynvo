@@ -222,7 +222,7 @@ export async function draftLeadMessage(_prev: DraftState, formData: FormData): P
   try {
     await guard(actor, `draft:${channel}`);
     const db = createClient();
-    const { data: lead } = await db.from("crm_leads").select("company, contact_name, industry, city, website, interests, notes, research_notes").eq("id", id).maybeSingle();
+    const { data: lead } = await db.from("crm_leads").select("company, contact_name, industry, city, country, website, interests, notes, research_notes").eq("id", id).maybeSingle();
     if (!lead) return { ok: false, message: "Lead not found.", draft: null, channel };
     const draft = await draftOutreach({
       channel,
@@ -233,6 +233,7 @@ export async function draftLeadMessage(_prev: DraftState, formData: FormData): P
         contact_name: lead.contact_name as string | null,
         industry: lead.industry as string | null,
         city: lead.city as string | null,
+        country: lead.country as string | null,
         website: lead.website as string | null,
         interests: Array.isArray(lead.interests) ? (lead.interests as string[]) : [],
         notes: lead.notes as string | null,

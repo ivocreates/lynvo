@@ -116,7 +116,8 @@ export const TABLES: Record<string, TableMeta> = {
       "live_url": "text",
       "video_url": "text",
       "gallery": "json",
-      "client_name": "text"
+      "client_name": "text",
+      "source_ref": "text"
     },
     "relations": {},
     "pk": [
@@ -1214,5 +1215,78 @@ export const TABLES: Record<string, TableMeta> = {
     "pk": [
       "id"
     ]
-  }
+  },
+  "mailboxes": {
+      "columns": {
+        "id": "text",
+        "address": "text",
+        "display_name": "text",
+        "purpose": "text",
+        "kind": "text",
+        "owner_id": "text",
+        "min_role": "text",
+        "job_roles": "json",
+        "forward_to": "text",
+        "signature": "text",
+        "catch_all": "bool",
+        "active": "bool",
+        "created_at": "text",
+        "updated_at": "text"
+      },
+      "relations": {
+        "owner_id": "profiles"
+      },
+      "pk": [
+        "id"
+      ]
+    },
+    "mailbox_members": {
+      "columns": {
+        "id": "text",
+        "mailbox_id": "text",
+        "profile_id": "text",
+        "created_at": "text"
+      },
+      "relations": {
+        "mailbox_id": "mailboxes",
+        "profile_id": "profiles"
+      },
+      "pk": [
+        "id"
+      ]
+    },
+    "mail_messages": {
+      "columns": {
+        "id": "text",
+        "mailbox_id": "text",
+        "direction": "text",
+        "folder": "text",
+        "from_address": "text",
+        "from_name": "text",
+        "to_addresses": "json",
+        "cc_addresses": "json",
+        "reply_to": "text",
+        "subject": "text",
+        "text_body": "text",
+        "html_body": "text",
+        "snippet": "text",
+        "message_id": "text",
+        "in_reply_to": "text",
+        "thread_id": "text",
+        "attachments": "json",
+        "raw_key": "text",
+        "read_at": "text",
+        "starred": "bool",
+        "sent_by": "text",
+        "received_at": "text",
+        "created_at": "text"
+      },
+      "relations": {
+        "mailbox_id": "mailboxes",
+        "sent_by": "profiles"
+      },
+      "pk": [
+        "id"
+      ]
+    }
 };

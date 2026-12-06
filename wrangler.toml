@@ -1,5 +1,6 @@
 name = "lynvo"
-main = ".open-next/worker.js"
+# worker.ts wraps .open-next/worker.js and adds the email handler for LYNVO mailboxes.
+main = "worker.ts"
 compatibility_date = "2024-09-23"
 compatibility_flags = ["nodejs_compat"]
 

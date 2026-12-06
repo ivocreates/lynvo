@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
   FolderKanban,
+  ClipboardList,
   Wrench,
   FileText,
   Users,
@@ -120,6 +121,7 @@ const GROUPS: NavGroup[] = [
     icon: Globe,
     items: [
       { href: "/admin/projects", label: "Work / portfolio", icon: FolderKanban, permission: "website" },
+      { href: "/admin/work-sources", label: "Projects we've done", icon: ClipboardList, permission: "website" },
       { href: "/admin/work-categories", label: "Work categories", icon: Tags, permission: "website" },
       { href: "/admin/products", label: "Our products", icon: Boxes, permission: "website" },
       { href: "/admin/services", label: "Services", icon: Wrench, permission: "website" },
@@ -154,7 +156,11 @@ const GROUPS: NavGroup[] = [
     key: "system",
     label: "Settings",
     icon: Settings,
-    items: [{ href: "/admin/settings", label: "Settings", icon: Settings, minRole: "admin" }],
+    items: [
+      { href: "/admin/settings", label: "Settings", icon: Settings, minRole: "admin" },
+      { href: "/admin/mailboxes", label: "Mailboxes", icon: Inbox, minRole: "admin" },
+      { href: "/staff/mail", label: "Open mail", icon: Mail },
+    ],
   },
 ];
 

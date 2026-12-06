@@ -192,7 +192,8 @@ export async function getTeamMembers(): Promise<TeamMember[]> {
       .order("display_name", { ascending: true });
     if (error) console.error("[queries] team profiles failed (has migration 0004 run?):", error.message);
     employees = ((data ?? []) as Record<string, any>[])
-      .filter((row) => row.display_name)
+      // A profile whose name is still its email address is never shown (it would publish the address).
+      .filter((row) => row.display_name && !String(row.display_name).includes("@"))
       .map((row) => ({
         id: `profile-${row.id}`,
         display_name: String(row.display_name),
@@ -208,10 +209,43 @@ export async function getTeamMembers(): Promise<TeamMember[]> {
     console.error("[queries] team profiles failed:", error);
   }
 
-  // A person added both ways appears once, as their employee profile.
-  const names = new Set(employees.map((member) => member.display_name.trim().toLowerCase()));
-  return [...employees, ...manual.filter((member) => !names.has(member.display_name.trim().toLowerCase()))];
+  // A person added both ways appears once: their employee profile, with any
+  // blank fields filled from the manual entry (e.g. the founder's bio).
+  const key = (name: string) => name.trim().toLowerCase().replace(/\s+/g, " ");
+  const manualByName = new Map(manual.map((member) => [key(member.display_name), member]));
+  const merged = employees.map((member) => {
+    const extra = manualByName.get(key(member.display_name));
+    if (!extra) return member;
+    return {
+      ...member,
+      role: member.role || extra.role,
+      bio: member.bio || extra.bio,
+      skills: member.skills?.length ? member.skills : extra.skills,
+      image_url: member.image_url || extra.image_url,
+      social_links: { ...(extra.social_links ?? {}), ...(member.social_links ?? {}) },
+    };
+  });
+  const names = new Set(merged.map((member) => key(member.display_name)));
+  const team = [...merged, ...manual.filter((member) => !names.has(key(member.display_name)))];
+
+  // Leadership leads: pages use team[0] as "the person behind Lynvo", so the
+  // founder comes first and the co-founder second, whatever website_order says.
+  const rank = (member: TeamMember) => LEADERSHIP.findIndex((name) => key(name) === key(member.display_name));
+  return team
+    .map((member, index) => ({ member, index }))
+    .sort((a, b) => {
+      const ra = rank(a.member);
+      const rb = rank(b.member);
+      if (ra !== rb) return (ra === -1 ? 99 : ra) - (rb === -1 ? 99 : rb);
+      return a.index - b.index;
+    })
+    .map(({ member }) => member);
 }
+
+/** The person behind Lynvo: founder, and with Pritesh Naik a designated partner of LYNVO Creative Solutions LLP. */
+export const FOUNDER_NAME = "Ivo Pereira";
+export const CO_FOUNDER_NAME = "Pritesh Naik";
+const LEADERSHIP = [FOUNDER_NAME, CO_FOUNDER_NAME];
 
 export const getReviews = () =>
   safeSelect<Review>("reviews", (q) => q.select("*").eq("status", "approved"));

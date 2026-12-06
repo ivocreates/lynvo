@@ -7,7 +7,6 @@ type Stat = { label: string; value: string; suffix: string | null };
  * em dash (or the last three words) is highlighted.
  */
 export default function Hero({
-  kicker,
   headline,
   description,
   primaryCta,
@@ -16,7 +15,8 @@ export default function Hero({
   showcaseImage,
   showcaseTitle,
 }: {
-  kicker: string;
+  /** No longer shown (the pill above the headline was removed). */
+  kicker?: string;
   headline: string;
   description: string;
   primaryCta: string;
@@ -46,15 +46,7 @@ export default function Hero({
 
       <div className="container-page relative grid gap-14 py-16 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-24">
         <div>
-          <p className="inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.18em] text-brand-700 backdrop-blur">
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-success" />
-            </span>
-            {kicker}
-          </p>
-
-          <h1 className="mt-6 max-w-3xl font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-ink-900 sm:text-6xl lg:text-[4.25rem]">
+          <h1 className="max-w-3xl font-display text-[2.6rem] font-semibold leading-[1.05] tracking-tight text-ink-900 sm:text-6xl lg:text-[4.25rem]">
             {lead}{" "}
             {accent && (
               <span className="bg-gradient-to-r from-brand-700 via-brand-500 to-clay-500 bg-clip-text text-transparent">{accent}</span>

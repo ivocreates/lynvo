@@ -32,7 +32,8 @@ export const metadata: Metadata = {
   description:
     "LYNVO is a digital studio that builds, redesigns, troubleshoots, and ships websites, brands, software, and growth systems.",
   keywords: ["digital studio", "web development", "brand design", "SEO", "cybersecurity", "Web3", "Sawantwadi"],
-  alternates: { canonical: "/" },
+  // No site-wide canonical: each page declares its own (a canonical of "/" here
+  // was inherited by every page and told Google they were all the home page).
   icons: { icon: "/favicon.png" },
   manifest: "/site.webmanifest",
 };

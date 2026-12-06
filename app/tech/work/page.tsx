@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { getProjects } from "@/lib/queries";
 import { techHref } from "@/lib/tech-site";
+import WorkPending from "@/components/work/work-pending";
 
 export const metadata = { title: "Work", description: "Software and security projects delivered by LYNVO Tech." };
 
@@ -17,9 +17,7 @@ export default async function TechWorkPage() {
       </section>
       <section className="container-page py-16">
         {projects.length === 0 ? (
-          <p className="rounded-card border border-dashed border-border p-10 text-center text-sm text-text-primary/70">
-            Case studies are on their way. <Link href={techHref("/contact")} className="text-brand-700 underline">Ask us for references</Link>.
-          </p>
+          <WorkPending contactHref={techHref("/contact")} />
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
             {projects.map((project) => {

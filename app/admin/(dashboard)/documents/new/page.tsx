@@ -9,7 +9,7 @@ import { createDocument } from "../actions";
 export default async function NewDocumentPage({
   searchParams,
 }: {
-  searchParams: { error?: string };
+  searchParams: { error?: string; recipient?: string };
 }) {
   await requireManager();
 
@@ -50,6 +50,7 @@ export default async function NewDocumentPage({
         people={people}
         action={createDocument}
         submitLabel="Create document"
+        defaultRecipientId={people.some((person) => person.id === searchParams.recipient) ? searchParams.recipient : undefined}
         referenceSuggestion={suggestReference(settings.doc_reference_prefix, "contract", lastSequence + 1)}
       />
     </div>

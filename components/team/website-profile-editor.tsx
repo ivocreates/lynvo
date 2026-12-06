@@ -1,6 +1,7 @@
 import { updateWebsiteProfile } from "@/app/admin/(dashboard)/admins/actions";
 import PhotoField from "@/components/team/photo-field";
-import { SOCIAL_FIELDS } from "@/lib/team-profile";
+import { SOCIAL_FIELDS, extraLinks } from "@/lib/team-profile";
+import ExtraLinksFields from "@/components/team/extra-links-fields";
 import type { TeamPerson } from "@/components/team/team-website-overview";
 
 const FIELD =
@@ -79,6 +80,7 @@ export default function WebsiteProfileEditor({ person }: { person: TeamPerson })
               />
             </div>
           ))}
+          <ExtraLinksFields initial={extraLinks(person.social_links)} idPrefix={`extra-${person.id}`} />
           <div className="sm:col-span-2">
             <button type="submit" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900">
               Save website profile

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { serviceSeo } from "@/lib/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getServices } from "@/lib/queries";
@@ -20,7 +21,18 @@ async function load(slug: string) {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { service } = await load(params.slug);
-  return service ? { title: service.title, description: service.excerpt ?? undefined } : { title: "Service" };
+  if (!service) return { title: "Service" };
+  const seo = serviceSeo(service.slug);
+  const cms = service as { seo_title?: string | null; seo_description?: string | null };
+  const title = cms.seo_title || seo?.title || service.title;
+  const description = cms.seo_description || seo?.description || service.excerpt || undefined;
+  return {
+    title,
+    description,
+    keywords: seo?.keywords,
+    alternates: { canonical: `/services/${service.slug}` },
+    openGraph: { title, description, type: "website", url: `/services/${service.slug}` },
+  };
 }
 
 export default async function TechServicePage({ params }: { params: { slug: string } }) {

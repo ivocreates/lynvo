@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { recordAudit, requirePermission } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
+import { mailboxFor, sendFromMailbox } from "@/lib/mail";
 import { getAppUrl } from "@/lib/env";
 import { istToIso } from "@/lib/calendar";
 import { PROJECT_STAGE_VALUES, REFERRAL_STATUS_VALUES, REFERRER_TYPE_VALUES, isIsoDate } from "@/lib/company";
@@ -138,19 +139,37 @@ export async function sendLeadEmail(formData: FormData) {
   const to = String(lead?.email ?? "");
   if (!EMAIL.test(to) || subject.length < 2 || body.length < 10) redirect(`/admin/crm/leads/${id}?error=email#outreach`);
 
-  const sent = await sendEmail({ to, subject, text: body, replyTo: actor.email });
+  // From a LYNVO mailbox (sales@, hello@, your own) when one is picked: the reply lands in Mail.
+  const mailbox = formData.get("mailbox_id") ? await mailboxFor(actor, String(formData.get("mailbox_id"))) : null;
+  let sent: boolean;
+  let failure = "send";
+  if (mailbox) {
+    const result = await sendFromMailbox({
+      mailbox,
+      senderId: actor.id,
+      senderName: actor.display_name && !actor.display_name.includes("@") ? actor.display_name : "LYNVO",
+      to: [to],
+      cc: [],
+      subject,
+      text: body,
+    });
+    sent = result.ok;
+    if (!result.ok) failure = "mailbox";
+  } else {
+    sent = await sendEmail({ to, subject, text: body, replyTo: actor.email });
+  }
   if (sent) {
     await db.from("crm_activities").insert({
       lead_id: id,
       kind: "email",
       outcome: "sent",
-      summary: `Emailed “${subject}”\n\n${body.slice(0, 1500)}`,
+      summary: `Emailed “${subject}”${mailbox ? ` from ${mailbox.address}` : ""}\n\n${body.slice(0, 1500)}`,
       follow_up_on: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
       created_by: actor.id,
     });
   }
   revalidateLead(id);
-  redirect(`/admin/crm/leads/${id}?${sent ? "logged=1" : "error=send"}#outreach`);
+  redirect(`/admin/crm/leads/${id}?${sent ? "logged=1" : `error=${failure}`}#outreach`);
 }
 
 // ---------------------------------------------------------------- referrals

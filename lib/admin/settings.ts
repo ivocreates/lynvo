@@ -28,12 +28,21 @@ export const SITE_COPY_GROUPS = [
     title: "lynvo.studio — home page",
     description: "Launch your venture online: websites, brand identity, online presence and growth.",
     keys: [
-      { key: "hero_kicker", label: "Hero kicker", type: "text" as const },
       { key: "hero_headline", label: "Hero headline", type: "textarea" as const },
       { key: "hero_description", label: "Hero description", type: "textarea" as const },
       { key: "hero_primary_cta", label: "Primary button", type: "text" as const },
       { key: "hero_secondary_cta", label: "Secondary button", type: "text" as const },
       { key: "studio_tech_teaser", label: "LYNVO Tech teaser line", type: "text" as const, help: "The strip linking to lynvo.tech." },
+    ],
+  },
+  {
+    title: "lynvo.studio — technology stack",
+    description: "The Workbench section on the home page. Comma separated; leave empty for the default list.",
+    keys: [
+      { key: "stack_web", label: "Websites & software", type: "textarea" as const },
+      { key: "stack_design", label: "Graphic design", type: "textarea" as const },
+      { key: "stack_security", label: "Cybersecurity", type: "textarea" as const },
+      { key: "stack_tools", label: "Cloud, SEO & tools", type: "textarea" as const },
     ],
   },
   {
