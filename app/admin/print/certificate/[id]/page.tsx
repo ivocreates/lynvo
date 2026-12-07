@@ -46,18 +46,20 @@ export default async function CertificatePrintPage({ params, searchParams }: { p
     settings.billing_gstin && `GSTIN: ${settings.billing_gstin}`,
     settings.billing_pan && `PAN: ${settings.billing_pan}`,
   ].filter(Boolean);
-  const stampUrl = settings.certificate_stamp_url || settings.billing_stamp_url;
+  // Certificate-specific values first, then the designated partners and stamp shared with HR documents.
+  const stampUrl = settings.certificate_stamp_url || settings.doc_stamp_url || settings.billing_stamp_url;
+  const secondUrl = settings.certificate_second_signature_url || settings.doc_second_signature_url;
   const signatures = [
     {
-      url: settings.certificate_signature_url || settings.billing_signature_url,
+      url: settings.certificate_signature_url || settings.doc_signature_url || settings.billing_signature_url,
       name: settings.certificate_partner_name || settings.doc_signatory_name || "Ivo Pereira",
       title: settings.certificate_partner_title || settings.doc_signatory_title || "Founder & Designated Partner",
     },
-    settings.certificate_second_signature_url || settings.certificate_second_partner_name || settings.certificate_second_partner_title
+    secondUrl || settings.certificate_second_partner_name || settings.doc_second_signatory_name
       ? {
-          url: settings.certificate_second_signature_url,
-          name: settings.certificate_second_partner_name || "Co-Founder",
-          title: settings.certificate_second_partner_title || "Co-Founder & Designated Partner",
+          url: secondUrl,
+          name: settings.certificate_second_partner_name || settings.doc_second_signatory_name || "Pritesh Naik",
+          title: settings.certificate_second_partner_title || settings.doc_second_signatory_title || "Designated Partner",
         }
       : null,
   ].filter(Boolean) as { url: string; name: string; title: string }[];

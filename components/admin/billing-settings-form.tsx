@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useFormState } from "react-dom";
 import { saveBillingSettings, type BillingSettingsState } from "@/app/admin/(dashboard)/billing/actions";
 import { BILLING_SETTING_GROUPS, type SettingGroup } from "@/lib/admin/billing";
@@ -16,7 +17,10 @@ export default function BillingSettingsForm({
   groups = BILLING_SETTING_GROUPS,
   action = saveBillingSettings,
   submitLabel = "Save billing settings",
+  children,
 }: {
+  /** Extra sections inside the same form, after the groups. */
+  children?: ReactNode;
   values: Record<string, string>;
   groups?: SettingGroup[];
   action?: (prev: BillingSettingsState, formData: FormData) => Promise<BillingSettingsState>;
@@ -63,6 +67,8 @@ export default function BillingSettingsForm({
           </div>
         </section>
       ))}
+
+      {children}
 
       {state.message && (
         <p role="status" className={`text-sm ${state.ok ? "text-success" : "text-error"}`}>

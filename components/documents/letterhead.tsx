@@ -1,12 +1,15 @@
 import {
   applyPlaceholders,
   parseDocumentBody,
+  partnerSignatures,
+  resolveLayout,
   DOC_TYPE_HEADINGS,
   type Recipient,
   type StaffDocument,
 } from "@/lib/documents";
 import type { BillingSettings } from "@/lib/admin/billing";
 import DocumentBody from "./document-body";
+import PartnerSignatures from "./partner-signatures";
 
 function formatDate(value: string | null) {
   if (!value) return "";
@@ -32,81 +35,82 @@ export default function DocumentLetterhead({
     settings.billing_llpin && `LLPIN: ${settings.billing_llpin}`,
     settings.billing_gstin && `GSTIN: ${settings.billing_gstin}`,
   ].filter(Boolean);
-  const stampUrl = settings.doc_stamp_url || settings.billing_stamp_url;
-  const signatures = [
-    {
-      url: settings.doc_signature_url || settings.billing_signature_url,
-      name: settings.doc_signatory_name || "Ivo Pereira",
-      title: settings.doc_signatory_title || "Founder & Designated Partner",
-    },
-    settings.doc_second_signature_url || settings.doc_second_signatory_name || settings.doc_second_signatory_title
-      ? {
-          url: settings.doc_second_signature_url,
-          name: settings.doc_second_signatory_name || "Co-Founder",
-          title: settings.doc_second_signatory_title || "Co-Founder & Designated Partner",
-        }
-      : null,
-  ].filter(Boolean) as { url: string; name: string; title: string }[];
+  const stampUrl = settings.doc_stamp_url || settings.billing_stamp_url || "";
+  const layout = resolveLayout(doc.layout, settings);
+  const show = (part: Parameters<typeof layout.hide.has>[0]) => !layout.hide.has(part);
+
+  const legalName = settings.billing_legal_name || "LYNVO LLP";
+  const contacts = [settings.billing_email, settings.billing_phone, settings.billing_website].filter(Boolean);
+  const leftHeader = show("logo") || show("legal_name") || (show("address") && settings.billing_registered_address) || (show("contacts") && contacts.length) || (show("identifiers") && identifiers.length);
+  const rightHeader = show("type_heading") || (show("header_note") && settings.doc_header_note) || show("dates");
+  // The footer repeats the company name only when the header no longer shows it.
+  const footerLine = !show("legal_name") || !show("contacts") ? [legalName, settings.billing_website].filter(Boolean).join("  ·  ") : "";
+  const showFooter = show("footer") && Boolean(settings.doc_footer_note?.trim() || footerLine);
 
   return (
     <article className="mx-auto max-w-[210mm] bg-white p-10 text-[13px] leading-relaxed text-ink-900 shadow-sm print:max-w-none print:p-0 print:shadow-none">
+      {(leftHeader || rightHeader) && (
       <header className="flex flex-wrap items-start justify-between gap-6 break-inside-avoid border-b-2 border-ink-900 pb-5">
         <div>
-          {settings.billing_logo_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={settings.billing_logo_url}
-              alt={settings.billing_legal_name || "Logo"}
-              className="mb-2 h-12 w-auto object-contain"
-            />
-          ) : (
-            <p className="font-display text-2xl font-semibold tracking-tight">
-              {settings.billing_brand_name || "LYNVO"}
-            </p>
-          )}
-          <p className="font-display text-base font-semibold">
-            {settings.billing_legal_name || "LYNVO LLP"}
-          </p>
-          {settings.billing_registered_address && (
+          {show("logo") &&
+            (settings.billing_logo_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={settings.billing_logo_url}
+                alt={settings.billing_legal_name || "Logo"}
+                className="mb-2 h-12 w-auto object-contain"
+              />
+            ) : (
+              <p className="font-display text-2xl font-semibold tracking-tight">
+                {settings.billing_brand_name || "LYNVO"}
+              </p>
+            ))}
+          {show("legal_name") && <p className="font-display text-base font-semibold">{legalName}</p>}
+          {show("address") && settings.billing_registered_address && (
             <p className="mt-1 whitespace-pre-line text-[12px] text-ink-900/70">
               {settings.billing_registered_address}
             </p>
           )}
-          <p className="mt-1 text-[12px] text-ink-900/70">
-            {[settings.billing_email, settings.billing_phone, settings.billing_website]
-              .filter(Boolean)
-              .join("  ·  ")}
-          </p>
-          {identifiers.length > 0 && (
+          {show("contacts") && contacts.length > 0 && (
+            <p className="mt-1 text-[12px] text-ink-900/70">{contacts.join("  ·  ")}</p>
+          )}
+          {show("identifiers") && identifiers.length > 0 && (
             <p className="mt-1 text-[12px] text-ink-900/70">{identifiers.join("  ·  ")}</p>
           )}
         </div>
 
         <div className="text-right">
-          <p className="font-display text-xl font-semibold tracking-wide">
-            {DOC_TYPE_HEADINGS[doc.doc_type]}
-          </p>
-          {settings.doc_header_note && (
+          {show("type_heading") && (
+            <p className="font-display text-xl font-semibold tracking-wide">
+              {DOC_TYPE_HEADINGS[doc.doc_type]}
+            </p>
+          )}
+          {show("header_note") && settings.doc_header_note && (
             <p className="mt-1 text-[12px] text-ink-900/70">{settings.doc_header_note}</p>
           )}
-          {doc.reference && (
-            <p className="mt-2 text-[12px]">
-              <span className="text-ink-900/60">Ref:</span> {doc.reference}
-            </p>
-          )}
-          <p className="text-[12px]">
-            <span className="text-ink-900/60">Date:</span> {formatDate(doc.issue_date)}
-          </p>
-          {doc.effective_from && (
-            <p className="text-[12px]">
-              <span className="text-ink-900/60">Effective:</span> {formatDate(doc.effective_from)}
-              {doc.effective_to ? ` – ${formatDate(doc.effective_to)}` : ""}
-            </p>
+          {show("dates") && (
+            <>
+              {doc.reference && (
+                <p className="mt-2 text-[12px]">
+                  <span className="text-ink-900/60">Ref:</span> {doc.reference}
+                </p>
+              )}
+              <p className="text-[12px]">
+                <span className="text-ink-900/60">Date:</span> {formatDate(doc.issue_date)}
+              </p>
+              {doc.effective_from && (
+                <p className="text-[12px]">
+                  <span className="text-ink-900/60">Effective:</span> {formatDate(doc.effective_from)}
+                  {doc.effective_to ? ` – ${formatDate(doc.effective_to)}` : ""}
+                </p>
+              )}
+            </>
           )}
         </div>
       </header>
+      )}
 
-      {(recipient || doc.recipient_id) && (
+      {show("recipient") && (recipient || doc.recipient_id) && (
         <section className="mt-6">
           <p className="text-[11px] font-semibold uppercase tracking-widest text-ink-900/60">To</p>
           <p className="mt-1 font-semibold">{recipient?.display_name ?? recipient?.email ?? "Recipient"}</p>
@@ -115,26 +119,18 @@ export default function DocumentLetterhead({
         </section>
       )}
 
-      <h1 className="mt-6 font-display text-lg font-semibold">{doc.title}</h1>
+      {show("title") && <h1 className="mt-6 font-display text-lg font-semibold">{doc.title}</h1>}
 
       <DocumentBody blocks={blocks} />
 
       <section className="mt-12 flex flex-wrap justify-between gap-10 break-inside-avoid text-[12px]">
-        <div className="flex flex-wrap gap-6">
-          {signatures.map((signature) => (
-            <div key={`${signature.name}-${signature.title}`}>
-              {signature.url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={signature.url} alt="Signature" className="h-14 w-auto object-contain" />
-              ) : (
-                <div className="h-12" />
-              )}
-              <p className="w-48 border-t border-ink-900/40 pt-1 font-semibold">{signature.name}</p>
-              <p className="text-ink-900/70">{signature.title}</p>
-              <p className="text-ink-900/70">{settings.billing_legal_name || "LYNVO LLP"}</p>
-            </div>
-          ))}
-        </div>
+        <PartnerSignatures
+          partners={partnerSignatures(settings)}
+          signatories={layout.signatories}
+          marks={layout.marks}
+          stampUrl={stampUrl}
+          companyName={show("signer_company") ? legalName : null}
+        />
         {(recipient || doc.recipient_id || doc.recipient_signature_url) && (
           <div>
             {doc.recipient_signature_url ? (
@@ -166,18 +162,14 @@ export default function DocumentLetterhead({
             )}
           </div>
         )}
-        {stampUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={stampUrl} alt="Company stamp" className="h-20 w-auto object-contain" />
-        )}
       </section>
 
-      <footer className="mt-10 break-inside-avoid border-t-2 border-ink-900 pt-3 text-center text-[11px] text-ink-900/70">
-        <p className="whitespace-pre-line">{settings.doc_footer_note}</p>
-        <p className="mt-1">
-          {[settings.billing_legal_name, settings.billing_website].filter(Boolean).join("  ·  ")}
-        </p>
-      </footer>
+      {showFooter && (
+        <footer className="mt-10 break-inside-avoid border-t-2 border-ink-900 pt-3 text-center text-[11px] text-ink-900/70">
+          {settings.doc_footer_note?.trim() && <p className="whitespace-pre-line">{settings.doc_footer_note}</p>}
+          {footerLine && <p className="mt-1">{footerLine}</p>}
+        </footer>
+      )}
     </article>
   );
 }

@@ -122,7 +122,7 @@ export default async function DocumentsPage({
           From template
         </Link>
         <Link href="/admin/documents/settings" className="rounded-card border border-border px-4 py-2 text-sm hover:bg-surface">
-          Formatting &amp; partners
+          Letterhead &amp; signatures
         </Link>
       </div>
 

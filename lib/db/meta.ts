@@ -866,7 +866,9 @@ export const TABLES: Record<string, TableMeta> = {
       "signature_mode": "text",
       "recipient_signature_method": "text",
       "recipient_signature_name": "text",
-      "recipient_signature_ip": "text"
+      "recipient_signature_ip": "text",
+      // migrations/0009_work_docs_subscribers.sql
+      "layout": "json"
     },
     "relations": {
       "recipient_id": "profiles",
@@ -1229,6 +1231,7 @@ export const TABLES: Record<string, TableMeta> = {
         "forward_to": "text",
         "signature": "text",
         "catch_all": "bool",
+        "branded": "bool",
         "active": "bool",
         "created_at": "text",
         "updated_at": "text"
@@ -1288,5 +1291,43 @@ export const TABLES: Record<string, TableMeta> = {
       "pk": [
         "id"
       ]
+    },
+    // migrations/0009_work_docs_subscribers.sql
+    "work_source_ignores": {
+      "columns": { "id": "text", "source_ref": "text", "reason": "text", "note": "text", "ignored_by": "text", "created_at": "text" },
+      "relations": { "ignored_by": "profiles" },
+      "pk": ["id"]
+    },
+    "subscribers": {
+      "columns": {
+        "id": "text",
+        "email": "text",
+        "name": "text",
+        "client_id": "text",
+        "topics": "json",
+        "status": "text",
+        "source": "text",
+        "token": "text",
+        "created_at": "text",
+        "updated_at": "text"
+      },
+      "relations": { "client_id": "clients" },
+      "pk": ["id"]
+    },
+    "subscriber_sends": {
+      "columns": {
+        "id": "text",
+        "topic": "text",
+        "subject": "text",
+        "body": "text",
+        "link_url": "text",
+        "source_ref": "text",
+        "recipients": "int",
+        "delivered": "int",
+        "sent_by": "text",
+        "created_at": "text"
+      },
+      "relations": { "sent_by": "profiles" },
+      "pk": ["id"]
     }
 };

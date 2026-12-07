@@ -3,7 +3,7 @@ import { createClient } from "@/lib/db/server";
 import { getBillingSettings } from "@/lib/admin/billing-settings";
 import PageHeader from "@/components/admin/page-header";
 import DocumentForm from "@/components/admin/document-form";
-import { suggestReference } from "@/lib/documents";
+import { layoutContext, suggestReference } from "@/lib/documents";
 import { createDocument } from "../actions";
 
 export default async function NewDocumentPage({
@@ -52,6 +52,7 @@ export default async function NewDocumentPage({
         submitLabel="Create document"
         defaultRecipientId={people.some((person) => person.id === searchParams.recipient) ? searchParams.recipient : undefined}
         referenceSuggestion={suggestReference(settings.doc_reference_prefix, "contract", lastSequence + 1)}
+        layout={layoutContext(settings)}
       />
     </div>
   );

@@ -11,7 +11,7 @@ Run the database migration **on its own first**, wait for it to finish, then dep
 
 ```powershell
 cd D:\company\webapp
-npx wrangler d1 migrations list lynvo-db --remote     # should list 0008_mailboxes_and_work_sources.sql
+npx wrangler d1 migrations list lynvo-db --remote     # should list 0009_work_docs_subscribers.sql (and 0008 if not applied yet)
 npm run db:migrate:remote                              # apply it, wait for "✅"
 npm run deploy:cf                                      # build + deploy (only one build at a time)
 curl https://app.lynvo.studio/api/health               # check it's up

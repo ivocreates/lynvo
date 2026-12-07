@@ -27,6 +27,7 @@ function fields(formData: FormData) {
     forward_to: forward && isEmail(forward) ? forward : null,
     signature: String(formData.get("signature") ?? "").trim().slice(0, 1000) || null,
     catch_all: formData.get("catch_all") === "on",
+    branded: formData.get("branded") === "on",
   };
 }
 

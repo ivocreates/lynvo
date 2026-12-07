@@ -5,15 +5,16 @@ import { createClient } from "@/lib/db/server";
 import PageHeader from "@/components/admin/page-header";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
 import DocumentForm from "@/components/admin/document-form";
-import { applyPlaceholders, SIGNATURE_METHOD_LABELS, SIGNATURE_OPTIONS, type Recipient, type StaffDocument } from "@/lib/documents";
-import { updateDocument, setDocumentStatus, deleteDocument } from "../actions";
+import { getBillingSettings } from "@/lib/admin/billing-settings";
+import { applyPlaceholders, layoutContext, SIGNATURE_METHOD_LABELS, SIGNATURE_OPTIONS, type Recipient, type StaffDocument } from "@/lib/documents";
+import { updateDocument, setDocumentStatus, deleteDocument, requestNewSignature } from "../actions";
 
 export default async function EditDocumentPage({
   params,
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { saved?: string; error?: string };
+  searchParams: { saved?: string; error?: string; resign?: string };
 }) {
   await requireManager();
 
@@ -23,7 +24,7 @@ export default async function EditDocumentPage({
   if (!data) notFound();
   const doc = data as unknown as StaffDocument;
 
-  const [{ data: peopleRows }, { data: recipientRow }] = await Promise.all([
+  const [{ data: peopleRows }, { data: recipientRow }, settings] = await Promise.all([
     db.from("profiles").select("id, display_name, email").eq("is_active", true),
     doc.recipient_id
       ? db
@@ -32,6 +33,7 @@ export default async function EditDocumentPage({
           .eq("id", doc.recipient_id)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    getBillingSettings(),
   ]);
 
   const people = ((peopleRows ?? []) as Record<string, any>[]).map((person) => ({
@@ -94,6 +96,11 @@ export default async function EditDocumentPage({
         </form>
       </div>
 
+      {searchParams.resign && (
+        <p className="mb-6 rounded-card border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
+          Signature removed. The recipient has been emailed to sign again; the document stays issued.
+        </p>
+      )}
       {searchParams.saved && (
         <p className="mb-6 rounded-card border border-success/30 bg-success/5 px-4 py-3 text-sm text-success">
           Saved.
@@ -117,8 +124,10 @@ export default async function EditDocumentPage({
         (doc.recipient_signed_at ? (
           <div className="mb-6 flex flex-wrap items-center gap-4 rounded-card border border-success/30 bg-success/5 px-4 py-3 text-sm">
             {doc.recipient_signature_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={doc.recipient_signature_url} alt="Recipient signature" className="h-10 w-auto max-w-[160px] rounded bg-white object-contain p-1" />
+              <a href={doc.recipient_signature_url} target="_blank" rel="noreferrer" title="Open the signature full size">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={doc.recipient_signature_url} alt="Recipient signature" className="h-14 w-auto max-w-[220px] rounded border border-border bg-white object-contain p-1" />
+              </a>
             )}
             <div className="min-w-0 text-success">
               <p className="font-medium">
@@ -131,6 +140,28 @@ export default async function EditDocumentPage({
                   .join(" · ") || "No audit details recorded (signed before e-sign was added)."}
               </p>
             </div>
+            <details className="ml-auto w-full sm:w-auto">
+              <summary className="cursor-pointer rounded-card border border-border bg-surface px-3 py-1.5 text-sm text-ink-900 hover:border-ink-900/40">
+                Signature not usable? Ask to sign again
+              </summary>
+              <form action={requestNewSignature} className="mt-2 flex flex-col gap-2 sm:w-80">
+                <input type="hidden" name="id" value={doc.id} />
+                <label htmlFor="resign-reason" className="text-xs text-text-primary/70">
+                  Reason (sent to {recipient?.display_name ?? "the recipient"})
+                </label>
+                <input
+                  id="resign-reason"
+                  name="reason"
+                  defaultValue="The signature image is unclear or not a handwritten signature."
+                  className="rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm focus:border-brand-700 focus:outline-none"
+                />
+                <ConfirmSubmit
+                  label="Remove signature and re-issue"
+                  className="rounded-card bg-brand-700 px-3 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900"
+                  message="Remove the current signature and ask the recipient to sign again?"
+                />
+              </form>
+            </details>
           </div>
         ) : (
           <p className="mb-6 rounded-card border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning">
@@ -139,7 +170,7 @@ export default async function EditDocumentPage({
           </p>
         ))}
 
-      <DocumentForm doc={doc} people={people} action={updateDocument} submitLabel="Save changes" />
+      <DocumentForm doc={doc} people={people} action={updateDocument} submitLabel="Save changes" layout={layoutContext(settings)} />
     </div>
   );
 }

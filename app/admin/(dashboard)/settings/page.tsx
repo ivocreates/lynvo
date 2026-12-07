@@ -26,7 +26,7 @@ export default async function SettingsPage() {
         {[
           { href: "/admin/access", title: "Access & permissions", text: "Choose who can use Letters, CRM, billing, accounts and the websites, by role or per person." },
           { href: "/admin/admins", title: "People & team page", text: "Invite people, set roles, and choose who appears on the public team page." },
-          { href: "/admin/documents/settings", title: "Signatures, stamp & letters", text: "Partner signatures, company stamp, letter numbering and footer." },
+          { href: "/admin/documents/settings", title: "Letterhead & signatures", text: "Designated partners, company stamp position, default document layout, letter numbering." },
         ].map((card) => (
           <Link key={card.href} href={card.href} className="rounded-card border border-border bg-surface p-4 hover:border-brand-700">
             <span className="font-medium text-ink-900">{card.title} →</span>

@@ -40,7 +40,7 @@ export default async function SitesPage() {
           Every service, portfolio project, blog post and FAQ has a <span className="font-medium">Site</span> field: lynvo.studio,
           lynvo.tech or both. Edit them under{" "}
           <Link href="/admin/services" className="text-brand-700 underline">Services</Link>,{" "}
-          <Link href="/admin/projects" className="text-brand-700 underline">Work</Link>,{" "}
+          <Link href="/admin/work" className="text-brand-700 underline">Work</Link>,{" "}
           <Link href="/admin/blog" className="text-brand-700 underline">Blog</Link> and{" "}
           <Link href="/admin/faqs" className="text-brand-700 underline">FAQs</Link>.
         </p>

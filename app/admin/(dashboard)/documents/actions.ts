@@ -6,12 +6,15 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/db/server";
 import { requireManager, recordAudit } from "@/lib/auth";
-import { HR_DOCUMENT_SETTING_KEYS } from "@/lib/admin/billing";
+import { HR_DOCUMENT_SETTING_KEYS, HR_LAYOUT_SETTING_KEYS } from "@/lib/admin/billing";
 import {
   DOC_AUDIENCES,
   DOC_STATUSES,
   DOC_TYPES,
+  cleanLayout,
+  cleanMarks,
   isSignatureMode,
+  SIGNATORY_OPTIONS,
   suggestReference,
   type DocAudience,
   type DocStatus,
@@ -52,12 +55,15 @@ const schema = z.object({
   // "none" | "esign" | "upload" | "any"; older forms post signature_required=on.
   signature: z.string().optional(),
   signature_required: z.string().optional(),
-}).transform(({ signature, signature_required, ...rest }) => {
+  // JSON from the layout editor; absent on forms without it (then the column is left alone).
+  layout: z.string().max(4000).optional(),
+}).transform(({ signature, signature_required, layout, ...rest }) => {
   const choice = signature ?? (signature_required === "on" ? "any" : "none");
   return {
     ...rest,
     signature_required: choice !== "none",
     signature_mode: isSignatureMode(choice) ? choice : ("any" as SignatureMode),
+    ...(layout !== undefined ? { layout: cleanLayout(layout) } : {}),
   };
 });
 
@@ -74,6 +80,7 @@ function parse(formData: FormData) {
     effective_to: formData.get("effective_to") ?? undefined,
     signature: formData.get("signature") ?? undefined,
     signature_required: formData.get("signature_required") ?? undefined,
+    layout: formData.get("layout") ?? undefined,
   });
 }
 
@@ -260,6 +267,54 @@ export async function setDocumentStatus(formData: FormData) {
   redirect(`${redirectTo}?saved=1`);
 }
 
+/**
+ * The recipient's signature was unusable (blurred photo, wrong image...):
+ * clears it and the acceptance, keeps the document issued, and emails the
+ * recipient to sign again with the reason. The old image stays in storage
+ * and in the audit log.
+ */
+export async function requestNewSignature(formData: FormData) {
+  await requireManager();
+  const id = String(formData.get("id") ?? "");
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 300);
+  if (!id) return;
+
+  const db = createClient();
+  const { data: before } = await db
+    .from("staff_documents")
+    .select("recipient_signature_url, recipient_signed_at, recipient_signature_method, signature_required, status")
+    .eq("id", id)
+    .maybeSingle();
+  if (!before) failure(`/admin/documents/${id}`, "Document not found.");
+
+  const { error } = await db
+    .from("staff_documents")
+    .update({
+      status: "issued",
+      signature_required: true,
+      acknowledged_at: null,
+      recipient_signature_url: null,
+      recipient_signed_at: null,
+      recipient_signature_method: null,
+      recipient_signature_name: null,
+      recipient_signature_ip: null,
+    })
+    .eq("id", id);
+  if (error) failure(`/admin/documents/${id}`, "Could not reset the signature. Please try again.");
+
+  await recordAudit("signature_rejected", "staff_documents", id, {
+    reason,
+    previous_signature: (before as Record<string, unknown>).recipient_signature_url ?? null,
+    previous_signed_at: (before as Record<string, unknown>).recipient_signed_at ?? null,
+  });
+  inBackground(emailHrDocumentIssued(id, { resignReason: reason || "The signature we received could not be used." }));
+
+  revalidatePath("/admin/documents");
+  revalidatePath(`/admin/documents/${id}`);
+  revalidatePath("/staff/documents");
+  redirect(`/admin/documents/${id}?resign=1`);
+}
+
 export async function deleteDocument(formData: FormData) {
   await requireManager();
 
@@ -284,11 +339,23 @@ export async function saveDocumentSettings(
   await requireManager();
 
   const db = createClient();
-  const rows = HR_DOCUMENT_SETTING_KEYS.map((key) => ({
-    key,
-    value: { text: String(formData.get(key) ?? "").trim() },
-    updated_at: new Date().toISOString(),
-  }));
+  const layoutValue = (key: string) => {
+    const raw = String(formData.get(key) ?? "");
+    if (key === "doc_default_signatories") return (SIGNATORY_OPTIONS as readonly string[]).includes(raw) ? raw : "both";
+    if (key === "doc_marks") {
+      try {
+        return JSON.stringify(cleanMarks(JSON.parse(raw)) ?? []);
+      } catch {
+        return "";
+      }
+    }
+    return JSON.stringify(cleanLayout({ hide: (() => { try { return JSON.parse(raw); } catch { return []; } })() }).hide ?? []);
+  };
+  const rows = [
+    ...HR_DOCUMENT_SETTING_KEYS.map((key) => ({ key, text: String(formData.get(key) ?? "").trim() })),
+    // The layout editor is only on the settings page; other callers leave the saved layout alone.
+    ...(formData.has("doc_marks") ? HR_LAYOUT_SETTING_KEYS.map((key) => ({ key, text: layoutValue(key) })) : []),
+  ].map(({ key, text }) => ({ key, value: { text }, updated_at: new Date().toISOString() }));
 
   const { error } = await db.from("site_settings").upsert(rows, { onConflict: "key" });
 
@@ -299,5 +366,5 @@ export async function saveDocumentSettings(
   revalidatePath("/admin/print/document/[id]", "page");
   revalidatePath("/staff/documents");
 
-  return { ok: true, message: "Document formatting saved." };
+  return { ok: true, message: "Saved. New and existing documents use these settings." };
 }

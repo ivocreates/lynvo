@@ -23,7 +23,24 @@ export type WorkSource = {
   website: string | null;
   city: string | null;
   projectId: string | null;
+  /** Set when someone chose "Don't add" (migration 0009). */
+  ignored: { reason: IgnoreReason; note: string | null } | null;
+  /** A hint that this is probably not a job of its own (advance / balance invoice...). */
+  partHint: string | null;
 };
+
+export const IGNORE_REASONS = [
+  { value: "part_payment", label: "Part / advance payment of another job" },
+  { value: "duplicate", label: "Same job as another entry" },
+  { value: "irrelevant", label: "Not portfolio work (hosting, renewal, small fix)" },
+  { value: "confidential", label: "Client doesn't want it shown" },
+  { value: "other", label: "Other" },
+] as const;
+export type IgnoreReason = (typeof IGNORE_REASONS)[number]["value"];
+export const isIgnoreReason = (value: string): value is IgnoreReason => IGNORE_REASONS.some((reason) => reason.value === value);
+
+const PART_WORDS = /\b(advance|balance|part(ial)?|instal?ment|milestone|token|deposit|remaining|final payment)\b|\b\d{1,3}\s?%/i;
+const RENEWAL_WORDS = /\b(renewal|hosting|domain|annual maintenance|amc|subscription|retainer)\b/i;
 
 type Kind = "website" | "landing_page" | "brand_identity" | "graphic_design" | "app" | "product";
 
@@ -52,7 +69,7 @@ const httpsOrNull = (value: unknown) => {
 
 export async function loadWorkSources(): Promise<WorkSource[]> {
   const db = createAdminClient();
-  const [{ data: billing }, { data: items }, { data: clients }, { data: engagements }, { data: leads }, { data: projects }] = await Promise.all([
+  const [{ data: billing }, { data: items }, { data: clients }, { data: engagements }, { data: leads }, { data: projects }, { data: ignores }] = await Promise.all([
     db
       .from("billing_documents")
       .select("id, doc_type, number, status, issue_date, client_name, client_id, source_quote_id")
@@ -65,7 +82,15 @@ export async function loadWorkSources(): Promise<WorkSource[]> {
       .from("crm_leads")
       .select("id, company, industry, city, website, interests, status, project_stage, advance_received_at, updated_at, client_id"),
     db.from("projects").select("id, source_ref").not("source_ref", "is", null),
+    db.from("work_source_ignores").select("source_ref, reason, note"),
   ]);
+
+  const ignoredBy = new Map(
+    ((ignores ?? []) as { source_ref: string; reason: string; note: string | null }[]).map((row) => [
+      row.source_ref,
+      { reason: (isIgnoreReason(row.reason) ? row.reason : "other") as IgnoreReason, note: row.note },
+    ])
+  );
 
   const imported = new Map(((projects ?? []) as { id: string; source_ref: string }[]).map((row) => [row.source_ref, row.id]));
   const clientById = new Map(((clients ?? []) as Record<string, any>[]).map((row) => [row.id, row]));
@@ -102,6 +127,8 @@ export async function loadWorkSources(): Promise<WorkSource[]> {
       website: httpsOrNull(client?.website),
       city: null,
       projectId: imported.get(`billing:${doc.id}`) ?? null,
+      ignored: ignoredBy.get(`billing:${doc.id}`) ?? null,
+      partHint: null,
     });
   }
 
@@ -119,6 +146,8 @@ export async function loadWorkSources(): Promise<WorkSource[]> {
       website: httpsOrNull(client?.website),
       city: null,
       projectId: imported.get(`engagement:${engagement.id}`) ?? engagement.project_id ?? null,
+      ignored: ignoredBy.get(`engagement:${engagement.id}`) ?? null,
+      partHint: null,
     });
   }
 
@@ -137,7 +166,20 @@ export async function loadWorkSources(): Promise<WorkSource[]> {
       website: httpsOrNull(lead.website),
       city: lead.city ?? null,
       projectId: imported.get(`lead:${lead.id}`) ?? null,
+      ignored: ignoredBy.get(`lead:${lead.id}`) ?? null,
+      partHint: null,
     });
+  }
+
+  // Hints only: a person decides. Wording of the items, or a second job for a client
+  // whose work is already in the portfolio, usually means an advance or balance invoice.
+  const clientsInPortfolio = new Set(sources.filter((source) => source.projectId).map((source) => source.clientName.trim().toLowerCase()));
+  for (const source of sources) {
+    if (source.projectId || source.ignored) continue;
+    const text = [source.title, ...source.items].join(" ");
+    if (PART_WORDS.test(text)) source.partHint = "Looks like an advance or part payment";
+    else if (RENEWAL_WORDS.test(text)) source.partHint = "Looks like a renewal or upkeep, not new work";
+    else if (clientsInPortfolio.has(source.clientName.trim().toLowerCase())) source.partHint = "This client already has work in the portfolio";
   }
 
   return sources.sort((a, b) => (b.date || "").localeCompare(a.date || ""));

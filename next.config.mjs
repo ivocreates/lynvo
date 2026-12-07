@@ -48,6 +48,13 @@ const nextConfig = {
     // Image uploads (team photos, blog images) go through server actions; the default cap is 1 MB.
     serverActions: { bodySizeLimit: "6mb" },
   },
+  async redirects() {
+    // Portfolio and "projects we've done" are one page now (/admin/work).
+    return [
+      { source: "/admin/projects", destination: "/admin/work", permanent: false },
+      { source: "/admin/work-sources", destination: "/admin/work?tab=add", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -111,6 +111,13 @@ function MailboxForm({ box, people, jobRoles }: { box?: Mailbox; people: Person[
         <input type="checkbox" name="catch_all" defaultChecked={box?.catch_all} className="h-4 w-4 accent-brand-700" />
         Catch-all: also receives mail sent to addresses that don&apos;t exist
       </label>
+      <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="branded" defaultChecked={box ? box.branded : false} className="mt-0.5 h-4 w-4 accent-brand-700" />
+        <span>
+          Send in the LYNVO design
+          <span className="block text-xs text-text-primary/60">Logo header, brand colours and a signature block. Recommended for sales, marketing and enquiry mailboxes.</span>
+        </span>
+      </label>
       <div className="sm:col-span-2">
         <button type="submit" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900">
           {box ? "Save mailbox" : "Create mailbox"}
@@ -194,6 +201,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: { 
                     <p className="text-xs text-text-primary/60">
                       {box.kind === "personal" ? "Personal" : "Shared"}
                       {box.catch_all && " · catch-all"}
+                      {box.branded && " · LYNVO design"}
                       {!box.active && " · disabled"}
                     </p>
                   </td>

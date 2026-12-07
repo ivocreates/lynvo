@@ -116,8 +116,11 @@ export default function ImageField({
           <p className="text-xs text-text-primary/60">Drag an image here, or click upload. JPG, PNG, WebP up to 5 MB.</p>
           <details className="text-xs">
             <summary className="cursor-pointer text-brand-700">Or paste an image URL</summary>
+            {/* Plain text: uploads are stored as /media/… paths, which type="url" rejects and blocks the save. */}
             <input
-              type="url"
+              type="text"
+              inputMode="url"
+              aria-label="Image URL"
               value={url}
               onChange={(event) => setUrl(event.target.value)}
               placeholder="https://..."

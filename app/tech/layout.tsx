@@ -1,3 +1,4 @@
+import SubscribeForm from "@/components/layout/subscribe-form";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -133,6 +134,8 @@ export default async function TechLayout({ children }: { children: React.ReactNo
             <a href={studioHref("/")} className="mt-3 inline-block text-sm underline underline-offset-4">
               Visit lynvo.studio →
             </a>
+            <p className="mt-8 text-sm leading-6 text-text-inverse/60">Product releases and security notes by email. Unsubscribe anytime.</p>
+            <SubscribeForm />
           </div>
         </div>
         <div className="container-page border-t border-white/10 py-5 text-xs text-text-inverse/50">

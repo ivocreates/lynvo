@@ -68,22 +68,30 @@ export async function clientEmails(clientId: string | null | undefined) {
 
 // ---------------------------------------------------------------- HR documents
 
-export async function emailHrDocumentIssued(documentId: string) {
+export async function emailHrDocumentIssued(documentId: string, options: { resignReason?: string } = {}) {
   const { data: doc } = await createAdminClient().from("staff_documents").select("id, title, reference, recipient_id, signature_required, status").eq("id", documentId).maybeSingle();
   if (!doc || doc.status !== "issued") return;
   const recipient = await profileEmail(doc.recipient_id as string | null);
   if (!recipient) return;
   await send({
     to: recipient.email,
-    subject: `${doc.signature_required ? "Please sign" : "New document"}: ${doc.title}`,
+    subject: `${options.resignReason ? "Please sign again" : doc.signature_required ? "Please sign" : "New document"}: ${doc.title}`,
     email: {
       stamp: "HR DOCUMENT",
       heading: String(doc.title),
       paragraphs: [
         `Hi ${firstName(recipient.name)},`,
-        doc.signature_required
-          ? "A new document is waiting for you in the LYNVO team workspace. Please read it, sign it and accept it. You'll get a signed PDF copy by email once you do."
-          : "A new document is waiting for you in the LYNVO team workspace. Please read it and accept it.",
+        ...(options.resignReason
+          ? [
+              "We need you to sign this document again. The signature we received couldn't be used, so it has been removed.",
+              `Reason: ${options.resignReason}`,
+              "Tip: sign on screen, or upload a clear photo of your signature in dark ink on plain white paper.",
+            ]
+          : [
+              doc.signature_required
+                ? "A new document is waiting for you in the LYNVO team workspace. Please read it, sign it and accept it. You'll get a signed PDF copy by email once you do."
+                : "A new document is waiting for you in the LYNVO team workspace. Please read it and accept it.",
+            ]),
       ],
       details: [["Reference", String(doc.reference ?? "")]],
       button: { label: doc.signature_required ? "Read and sign" : "Read document", url: `${app()}/staff/documents` },

@@ -353,24 +353,40 @@ export const BILLING_SETTING_GROUPS: SettingGroup[] = [
 
 export const HR_DOCUMENT_SETTING_GROUPS: SettingGroup[] = [
   {
-    title: "HR documents",
-    description: "Formatting, footer text, stamp, and designated partners for contracts, offer letters, NDAs, and policies.",
+    title: "First designated partner",
+    description: "Signs HR documents, letters and agreements. Also used on certificates unless they have their own.",
     keys: [
-      { key: "doc_reference_prefix", label: "Reference prefix", type: "text", help: "e.g. LYNVO/HR" },
-      { key: "doc_header_note", label: "Header note", type: "text", help: "Short line printed under the document title." },
-      { key: "doc_signature_url", label: "First designated partner signature", type: "image", help: "Founder signature. Falls back to the billing signature if blank." },
-      { key: "doc_signatory_name", label: "First designated partner name", type: "text" },
-      { key: "doc_signatory_title", label: "First designated partner title", type: "text" },
-      { key: "doc_second_signature_url", label: "Second designated partner signature", type: "image", help: "Co-founder signature." },
-      { key: "doc_second_signatory_name", label: "Second designated partner name", type: "text" },
-      { key: "doc_second_signatory_title", label: "Second designated partner title", type: "text" },
-      { key: "doc_stamp_url", label: "HR document stamp / seal", type: "image", help: "Overrides the billing stamp on HR documents." },
-      { key: "doc_footer_note", label: "Document footer note", type: "textarea" },
+      { key: "doc_signatory_name", label: "Name", type: "text", help: "Default Ivo Pereira." },
+      { key: "doc_signatory_title", label: "Title", type: "text", help: "Default Founder & Designated Partner." },
+      { key: "doc_signature_url", label: "Signature", type: "image", help: "Transparent PNG. Falls back to the billing signature if blank." },
+    ],
+  },
+  {
+    title: "Second designated partner",
+    description: "Choose per document whether one or both partners sign.",
+    keys: [
+      { key: "doc_second_signatory_name", label: "Name", type: "text", help: "Default Pritesh Naik." },
+      { key: "doc_second_signatory_title", label: "Title", type: "text", help: "Default Designated Partner." },
+      { key: "doc_second_signature_url", label: "Signature", type: "image" },
+    ],
+  },
+  {
+    title: "Company stamp",
+    description: "Placed over the partners' signatures. Drag it into position under Default layout below.",
+    keys: [{ key: "doc_stamp_url", label: "Stamp / seal", type: "image", help: "Transparent PNG. Falls back to the billing stamp if blank." }],
+  },
+  {
+    title: "HR document text",
+    description: "Numbering and the small print on contracts, offer letters, NDAs and policies.",
+    keys: [
+      { key: "doc_reference_prefix", label: "Reference prefix", type: "text", help: "References look like PREFIX/OFR/2026/001. Default LYNVO/HR." },
+      { key: "doc_header_note", label: "Header note", type: "text", help: "Short line under the document type heading, top right (e.g. Private & confidential)." },
+      { key: "doc_footer_note", label: "Footer note", type: "textarea", help: "Printed at the bottom of the page. Leave blank for no footer text." },
     ],
   },
   {
     title: "Company letters",
-    description: "Bank, telecom and other letters written under Office → Letters. Signatures and stamps come from the fields above.",
+    description: "Bank, telecom and other letters written under Documents & letters → Company letters. Signatures and the stamp come from the partners above.",
     keys: [
       { key: "letter_reference_prefix", label: "Letter reference prefix", type: "text", help: "Letters are numbered PREFIX/YEAR/001. Default LYNVO/LTR." },
       { key: "letter_footer_note", label: "Letter footer note", type: "textarea", help: "Optional line under the LLPIN / GSTIN in the letter footer." },
@@ -395,13 +411,13 @@ export const CERTIFICATE_SETTING_GROUPS: SettingGroup[] = [
       { key: "certificate_intro", label: "Certificate intro line", type: "text" },
       { key: "certificate_body_template", label: "Certificate body", type: "textarea", help: "Supports {{recipient_name}}, {{role_title}}, {{department}}, {{brand}}, and {{period}}." },
       { key: "certificate_content_stamp", label: "Content stamp text", type: "text", help: "Large faint text behind the certificate body." },
-      { key: "certificate_stamp_url", label: "Certificate stamp / seal", type: "image", help: "Overrides the shared company stamp on certificates." },
-      { key: "certificate_signature_url", label: "First designated partner signature", type: "image", help: "Founder signature. Falls back to the billing signature if blank." },
-      { key: "certificate_partner_name", label: "First designated partner name", type: "text" },
-      { key: "certificate_partner_title", label: "First designated partner title", type: "text" },
-      { key: "certificate_second_signature_url", label: "Second designated partner signature", type: "image", help: "Co-founder signature." },
-      { key: "certificate_second_partner_name", label: "Second designated partner name", type: "text" },
-      { key: "certificate_second_partner_title", label: "Second designated partner title", type: "text" },
+      { key: "certificate_stamp_url", label: "Certificate stamp / seal (optional)", type: "image", help: "Leave blank to use the company stamp from Letterhead & signatures." },
+      { key: "certificate_signature_url", label: "First partner signature (optional)", type: "image", help: "Leave blank to use the first designated partner's signature." },
+      { key: "certificate_partner_name", label: "First partner name (optional)", type: "text", help: "Leave blank to use the first designated partner." },
+      { key: "certificate_partner_title", label: "First partner title (optional)", type: "text" },
+      { key: "certificate_second_signature_url", label: "Second partner signature (optional)", type: "image", help: "Leave blank to use the second designated partner's signature." },
+      { key: "certificate_second_partner_name", label: "Second partner name (optional)", type: "text" },
+      { key: "certificate_second_partner_title", label: "Second partner title (optional)", type: "text" },
       { key: "certificate_note", label: "Certificate verification note", type: "textarea" },
     ],
   },
@@ -419,9 +435,15 @@ export const CERTIFICATE_SETTING_KEYS = CERTIFICATE_SETTING_GROUPS.flatMap((grou
   group.keys.map((entry) => entry.key)
 );
 
+/** Default HR document layout, edited with the visual layout editor (lib/documents.ts). */
+export const HR_LAYOUT_SETTING_KEYS = ["doc_default_signatories", "doc_marks", "doc_hidden_parts"];
+
 export const PRINT_SETTING_KEYS = [
   ...BILLING_SETTING_KEYS,
   ...HR_DOCUMENT_SETTING_KEYS,
+  ...HR_LAYOUT_SETTING_KEYS,
+  // Read only: the single stamp position saved before doc_marks.
+  "doc_stamp_layout",
   ...CERTIFICATE_SETTING_KEYS,
 ];
 

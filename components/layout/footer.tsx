@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import logo from "@/assets/logo/Horizontal Logo/Light/Horizontal Logo Light Mode.png";
 import { getSiteSettings, getSocialLinks } from "@/lib/queries";
+import SubscribeForm from "./subscribe-form";
 
 const studioLinks = [
   ["About", "/about"],
@@ -85,17 +86,8 @@ export default async function Footer() {
               </Link>
             ))}
           </nav>
-          <p className="mt-8 text-sm leading-6 text-text-inverse/60">No spam. Unsubscribe anytime.</p>
-          <div className="mt-4 flex items-center gap-3 rounded-card border border-white/10 bg-white/5 p-2">
-            <input
-              aria-label="Email for updates"
-              placeholder="your@email.com"
-              className="min-w-0 flex-1 bg-transparent px-2 py-2 text-sm text-text-inverse placeholder:text-text-inverse/35 focus:outline-none"
-            />
-            <Link href="/contact" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-brand-500">
-              submit →
-            </Link>
-          </div>
+          <p className="mt-8 text-sm leading-6 text-text-inverse/60">New posts, product releases and news by email. No spam. Unsubscribe anytime.</p>
+          <SubscribeForm />
           <div className="mt-5 flex flex-wrap gap-x-4 gap-y-3 text-sm text-text-inverse/75">
             {socialLinks.map((link) => (
               <a key={link.id} href={link.url} target="_blank" rel="noreferrer" className="capitalize hover:text-brand-300">

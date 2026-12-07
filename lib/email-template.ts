@@ -35,8 +35,13 @@ export type BrandedEmail = {
   preheader?: string;
   /** Small caps label above the heading, e.g. "HR DOCUMENT". */
   stamp?: string;
+  /** Empty for person-to-person mail (mailboxes), which reads like a letter. */
   heading: string;
   paragraphs: string[];
+  /** Sender block under the message (mailbox signature), kept on separate lines. */
+  signature?: string;
+  /** Replaces the default "Questions? Reply…" line in the footer. */
+  contactLine?: string;
   button?: { label: string; url: string };
   /** Key facts in a neat two-column box. */
   details?: [string, string][];
@@ -54,7 +59,7 @@ export function brandedHtml(email: BrandedEmail, appUrl = "https://app.lynvo.stu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>${escapeHtml(email.heading)}</title>
+<title>${escapeHtml(email.heading || "LYNVO")}</title>
 </head>
 <body style="margin:0;padding:0;background:${COLORS.canvas};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(email.preheader ?? email.paragraphs[0] ?? "")}</div>
@@ -70,7 +75,7 @@ export function brandedHtml(email: BrandedEmail, appUrl = "https://app.lynvo.stu
 <tr><td style="height:4px;background:linear-gradient(90deg,${COLORS.brand},${COLORS.clay});background-color:${COLORS.brand};font-size:0;line-height:0;">&nbsp;</td></tr>
 <tr><td style="padding:32px 28px 8px;">
 ${email.stamp ? `<p style="margin:0 0 8px;font-family:${FONT};font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:${COLORS.brand};font-weight:700;">${escapeHtml(email.stamp)}</p>` : ""}
-<h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.3;color:${COLORS.ink};font-weight:700;">${escapeHtml(email.heading)}</h1>
+${email.heading ? `<h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;line-height:1.3;color:${COLORS.ink};font-weight:700;">${escapeHtml(email.heading)}</h1>` : ""}
 ${email.paragraphs.map((paragraph) => `<p style="margin:0 0 14px;font-family:${FONT};font-size:15px;line-height:1.6;color:${COLORS.text};">${richText(paragraph)}</p>`).join("\n")}
 </td></tr>
 ${
@@ -95,10 +100,15 @@ ${
     ? `<tr><td style="padding:24px 28px 8px;"><a href="${button}" style="display:inline-block;background:${COLORS.brand};color:#ffffff;text-decoration:none;font-family:${FONT};font-size:15px;font-weight:700;padding:13px 24px;border-radius:8px;">${escapeHtml(email.button!.label)}</a></td></tr>`
     : ""
 }
+${
+  email.signature
+    ? `<tr><td style="padding:12px 28px 0;"><p style="margin:0;padding-left:12px;border-left:3px solid ${COLORS.clay};font-family:${FONT};font-size:14px;line-height:1.6;color:${COLORS.text};">${richText(email.signature)}</p></td></tr>`
+    : ""
+}
 <tr><td style="padding:28px 28px 28px;">
 <p style="margin:0;border-top:1px solid ${COLORS.border};padding-top:16px;font-family:${FONT};font-size:12px;line-height:1.6;color:${COLORS.muted};">
-${email.footerNote ? `${escapeHtml(email.footerNote)}<br>` : ""}LYNVO · Linking ideas to innovation · <a href="https://lynvo.studio" style="color:${COLORS.muted};">lynvo.studio</a> · <a href="https://lynvo.tech" style="color:${COLORS.muted};">lynvo.tech</a><br>
-Questions? Reply to this email or write to <a href="mailto:contact@lynvo.tech" style="color:${COLORS.muted};">contact@lynvo.tech</a>.
+${email.footerNote ? `${richText(email.footerNote)}<br>` : ""}LYNVO · Linking ideas to innovation · <a href="https://lynvo.studio" style="color:${COLORS.muted};">lynvo.studio</a> · <a href="https://lynvo.tech" style="color:${COLORS.muted};">lynvo.tech</a><br>
+${email.contactLine !== undefined ? richText(email.contactLine) : `Questions? Reply to this email or write to <a href="mailto:contact@lynvo.tech" style="color:${COLORS.muted};">contact@lynvo.tech</a>.`}
 </p>
 </td></tr>
 </table>

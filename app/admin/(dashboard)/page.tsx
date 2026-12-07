@@ -436,7 +436,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
           metrics={[
             { label: "Published posts", value: posts, detail: "on the blogs", href: "/admin/blog" },
             { label: "Draft posts", value: drafts.length === 8 ? "8+" : drafts.length, detail: "not live yet", href: "/admin/blog" },
-            { label: "Published work", value: published, detail: "portfolio entries", href: "/admin/projects" },
+            { label: "Published work", value: published, detail: "portfolio entries", href: "/admin/work" },
             { label: "Pending reviews", value: reviews.length === 8 ? "8+" : reviews.length, detail: "awaiting moderation", href: "/admin/reviews", tone: reviews.length ? "text-warning" : undefined },
           ]}
         />

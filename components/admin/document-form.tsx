@@ -1,3 +1,4 @@
+import DocLayoutEditor from "@/components/admin/doc-layout-editor";
 import {
   DOC_AUDIENCES,
   DOC_AUDIENCE_LABELS,
@@ -5,8 +6,20 @@ import {
   DOC_TYPE_LABELS,
   PLACEHOLDERS,
   SIGNATURE_OPTIONS,
+  cleanLayout,
+  type LayoutPart,
+  type Mark,
+  type PartnerSignature,
+  type Signatories,
   type StaffDocument,
 } from "@/lib/documents";
+
+export type LayoutContext = {
+  partners: [PartnerSignature, PartnerSignature];
+  stampUrl: string;
+  companyName: string;
+  defaults: { signatories: Signatories; marks: Mark[]; hide: LayoutPart[] };
+};
 
 const FIELD_CLASS =
   "mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm focus:border-brand-700 focus:outline-none";
@@ -33,7 +46,10 @@ export default function DocumentForm({
   submitLabel,
   referenceSuggestion,
   defaultRecipientId,
+  layout,
 }: {
+  /** Signatures, stamp and header/footer options. */
+  layout?: LayoutContext;
   doc?: StaffDocument;
   /** Pre-selects the recipient (People page → "New document for …"). */
   defaultRecipientId?: string;
@@ -74,6 +90,20 @@ export default function DocumentForm({
             pages automatically when printed.
           </p>
         </div>
+
+        {layout && (
+          <details className="rounded-card border border-border bg-surface p-5" open={Boolean(doc?.layout && Object.keys(cleanLayout(doc.layout)).length > 0)}>
+            <summary className="cursor-pointer">
+              <span className="section-stamp">LAYOUT, SIGNATURES &amp; STAMP</span>
+              <span className="mt-1 block text-xs text-text-primary/60">
+                Who signs, where the stamp sits, and which header and footer parts to print. Starts from the default layout.
+              </span>
+            </summary>
+            <div className="mt-4">
+              <DocLayoutEditor mode="document" {...layout} initial={doc?.layout ? cleanLayout(doc.layout) : undefined} />
+            </div>
+          </details>
+        )}
 
         <button
           type="submit"

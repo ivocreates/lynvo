@@ -4,6 +4,8 @@ import { createAdminClient } from "@/lib/db/server";
 import { getMediaBucket } from "@/lib/db/cloudflare";
 import { ROLE_RANK, isRole, type Role } from "@/lib/roles";
 import type { Profile } from "@/lib/auth";
+import { brandedHtml } from "@/lib/email-template";
+import { getAppUrl } from "@/lib/env";
 
 /**
  * LYNVO mailboxes (migration 0008). Incoming mail is stored by worker.ts
@@ -31,6 +33,8 @@ export type Mailbox = {
   signature: string | null;
   catch_all: boolean;
   active: boolean;
+  /** Send in the LYNVO email design with the logo (migration 0009). */
+  branded: boolean;
 };
 
 export type MailAttachment = { filename: string; mimeType: string; size: number; key: string };
@@ -136,6 +140,29 @@ function textToHtml(text: string) {
     .replace(/\n/g, "<br>")}</div>`;
 }
 
+/**
+ * Sales / marketing mail in the LYNVO design: logo header, brand colours,
+ * the message as paragraphs, the signature as a sender block. Quoted replies
+ * (lines starting with ">") stay plain at the end.
+ */
+export function mailboxBrandedHtml(mailbox: Pick<Mailbox, "address" | "display_name">, message: string, signature: string | null, senderName?: string) {
+  const lines = message.replace(/\r\n/g, "\n").split("\n");
+  const quoteStart = lines.findIndex((line, index) => line.startsWith(">") || (/^On .+wrote:$/.test(line) && lines[index + 1]?.startsWith(">")));
+  const own = (quoteStart >= 0 ? lines.slice(0, quoteStart) : lines).join("\n").trim();
+  const quoted = quoteStart >= 0 ? lines.slice(quoteStart).join("\n").trim() : "";
+  const paragraphs = own.split(/\n{2,}/).map((block) => block.trim()).filter(Boolean);
+  if (quoted) paragraphs.push(quoted);
+  return brandedHtml(
+    {
+      heading: "",
+      paragraphs,
+      signature: signature?.trim() || [senderName, mailbox.display_name, mailbox.address].filter(Boolean).join("\n"),
+      contactLine: `Reply to this email or write to ${mailbox.address}.`,
+    },
+    getAppUrl()
+  );
+}
+
 export type SendInput = {
   mailbox: Mailbox;
   senderId: string;
@@ -170,7 +197,7 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       reply_to: input.mailbox.address,
       subject: input.subject.slice(0, 250) || "(no subject)",
       text: body,
-      html: textToHtml(body),
+      html: input.mailbox.branded ? mailboxBrandedHtml(input.mailbox, input.text.trim(), signature ?? null, input.senderName) : textToHtml(body),
       ...(references.length ? { headers: { "In-Reply-To": references[0], References: references.join(" ") } } : {}),
     }),
   }).catch((error: unknown) => ({ ok: false, status: 0, text: async () => String(error) }) as Response);

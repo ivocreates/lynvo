@@ -193,6 +193,7 @@ export const HOOKS: Record<string, TableHooks> = {
         "created_by",
         "signature_required",
         "signature_mode",
+        "layout",
       ]);
     },
   },
