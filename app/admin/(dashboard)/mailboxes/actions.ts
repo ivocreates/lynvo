@@ -6,6 +6,7 @@ import { recordAudit, requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/server";
 import { MAIL_DOMAINS, isEmail } from "@/lib/mail";
 import { isRole } from "@/lib/roles";
+import { suppress } from "@/lib/compliance";
 
 const back = (query: string) => redirect(`/admin/mailboxes?${query}`);
 
@@ -28,6 +29,7 @@ function fields(formData: FormData) {
     signature: String(formData.get("signature") ?? "").trim().slice(0, 1000) || null,
     catch_all: formData.get("catch_all") === "on",
     branded: formData.get("branded") === "on",
+    outreach: formData.get("outreach") === "on",
   };
 }
 
@@ -45,6 +47,45 @@ export async function saveMailbox(formData: FormData) {
   await recordAudit(id ? "mailbox.updated" : "mailbox.created", "mailboxes", id || null, { address: row.address });
   revalidatePath("/admin/mailboxes");
   back("saved=1");
+}
+
+/** One switch for every mailbox: the LYNVO design, or the outreach rules. */
+export async function setAllMailboxes(formData: FormData) {
+  await requireAdmin();
+  const field = formData.get("field") === "outreach" ? "outreach" : "branded";
+  const value = String(formData.get("value") ?? "");
+  const db = createAdminClient();
+  if (field === "outreach" && value === "sales") {
+    const { data } = await db.from("mailboxes").select("id, address");
+    for (const box of (data ?? []) as { id: string; address: string }[]) {
+      await db.from("mailboxes").update({ outreach: /^(sales|marketing|hello)@/i.test(box.address) }).eq("id", box.id);
+    }
+  } else {
+    await db.from("mailboxes").update({ [field]: value === "1", updated_at: new Date().toISOString() }).neq("id", "");
+  }
+  await recordAudit("mailbox.bulk_update", "mailboxes", null, { field, value });
+  revalidatePath("/admin/mailboxes");
+  back("saved=1");
+}
+
+export async function addSuppression(formData: FormData) {
+  const profile = await requireAdmin();
+  const email = String(formData.get("email") ?? "");
+  const ok = await suppress(email, "manual", { note: String(formData.get("note") ?? "").trim() || undefined, by: profile.id, source: "added by the team" });
+  if (ok) await recordAudit("email.suppressed", "email_suppressions", null, { email });
+  revalidatePath("/admin/mailboxes");
+  redirect(`/admin/mailboxes?dnc=${ok ? "added" : "error"}#do-not-contact`);
+}
+
+export async function removeSuppression(formData: FormData) {
+  await requireAdmin();
+  const id = String(formData.get("id") ?? "");
+  const db = createAdminClient();
+  const { data } = await db.from("email_suppressions").select("email").eq("id", id).maybeSingle();
+  await db.from("email_suppressions").delete().eq("id", id);
+  await recordAudit("email.unsuppressed", "email_suppressions", id, { email: (data as { email?: string } | null)?.email ?? null });
+  revalidatePath("/admin/mailboxes");
+  redirect("/admin/mailboxes?dnc=removed#do-not-contact");
 }
 
 export async function setMailboxActive(formData: FormData) {

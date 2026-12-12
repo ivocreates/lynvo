@@ -11,7 +11,7 @@ Run the database migration **on its own first**, wait for it to finish, then dep
 
 ```powershell
 cd D:\company\webapp
-npx wrangler d1 migrations list lynvo-db --remote     # should list 0009_work_docs_subscribers.sql (and 0008 if not applied yet)
+npx wrangler d1 migrations list lynvo-db --remote     # should list nothing new, or 0010_email_compliance.sql
 npm run db:migrate:remote                              # apply it, wait for "✅"
 npm run deploy:cf                                      # build + deploy (only one build at a time)
 curl https://app.lynvo.studio/api/health               # check it's up
@@ -152,3 +152,11 @@ appear for. Check it monthly.
   the team can now add any number of "Other links".
 - Turn on **Show on website** for Pritesh's staff profile if he should appear from his own profile
   rather than the manual team entry.
+
+---
+
+## Email to overseas clients: fix DMARC (5 minutes)
+
+lynvo.tech has two DMARC records (counts as none) and lynvo.studio has none. Exact records to add
+and the rules per country: [EMAIL-COMPLIANCE.md](EMAIL-COMPLIANCE.md#dns-fixes-needed-now-cloudflare--dns).
+Also fill in **Billing settings → Registered address**: it is printed in every sales email.

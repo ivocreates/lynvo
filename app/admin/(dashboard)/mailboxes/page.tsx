@@ -5,7 +5,8 @@ import { ROLE_LABELS, STAFF_ROLES, type Role } from "@/lib/roles";
 import PageHeader from "@/components/admin/page-header";
 import Flash from "@/components/admin/flash";
 import { MAIL_DOMAINS, canOpen, type Mailbox } from "@/lib/mail";
-import { addMember, removeMember, saveMailbox, setMailboxActive } from "./actions";
+import { SUPPRESSION_REASONS } from "@/lib/compliance";
+import { addMember, addSuppression, removeMember, removeSuppression, saveMailbox, setAllMailboxes, setMailboxActive } from "./actions";
 
 export const metadata = { title: "Mailboxes" };
 
@@ -118,6 +119,16 @@ function MailboxForm({ box, people, jobRoles }: { box?: Mailbox; people: Person[
           <span className="block text-xs text-text-primary/60">Logo header, brand colours and a signature block. Recommended for sales, marketing and enquiry mailboxes.</span>
         </span>
       </label>
+      <label className="flex items-start gap-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="outreach" defaultChecked={box ? box.outreach : false} className="mt-0.5 h-4 w-4 accent-brand-700" />
+        <span>
+          Outreach rules (sales &amp; marketing)
+          <span className="block text-xs text-text-primary/60">
+            Adds the company&apos;s postal address, an opt-out link and one-click unsubscribe headers, and refuses to email anyone on the do-not-contact list.
+            Required for cold email to the US, UK, EU, Canada and Australia.
+          </span>
+        </span>
+      </label>
       <div className="sm:col-span-2">
         <button type="submit" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900">
           {box ? "Save mailbox" : "Create mailbox"}
@@ -127,16 +138,18 @@ function MailboxForm({ box, people, jobRoles }: { box?: Mailbox; people: Person[
   );
 }
 
-export default async function MailboxesPage({ searchParams }: { searchParams: { saved?: string; error?: string } }) {
+export default async function MailboxesPage({ searchParams }: { searchParams: { saved?: string; error?: string; dnc?: string } }) {
   await requireAdmin();
   const db = createAdminClient();
-  const [{ data: boxRows }, { data: peopleRows }, { data: memberRows }, { data: jobRoleRows }, { data: counts }] = await Promise.all([
+  const [{ data: boxRows }, { data: peopleRows }, { data: memberRows }, { data: jobRoleRows }, { data: counts }, { data: suppressionRows }] = await Promise.all([
     db.from("mailboxes").select("*").order("kind", { ascending: false }).order("address", { ascending: true }),
     db.from("profiles").select("id, display_name, email, role, job_role").eq("is_active", true).neq("role", "client").order("display_name"),
     db.from("mailbox_members").select("mailbox_id, profile_id"),
     db.from("job_roles").select("key, label").eq("active", true).order("order"),
     db.from("mail_messages").select("mailbox_id, folder, read_at").limit(20000),
+    db.from("email_suppressions").select("id, email, reason, source, note, created_at").order("created_at", { ascending: false }).limit(500),
   ]);
+  const suppressions = (suppressionRows ?? []) as { id: string; email: string; reason: keyof typeof SUPPRESSION_REASONS; source: string | null; note: string | null; created_at: string }[];
   const boxes = (boxRows ?? []) as Mailbox[];
   const people = ((peopleRows ?? []) as Person[]).filter((person) => person.display_name && !person.display_name.includes("@")).concat(
     ((peopleRows ?? []) as Person[]).filter((person) => !person.display_name || person.display_name.includes("@"))
@@ -177,6 +190,53 @@ export default async function MailboxesPage({ searchParams }: { searchParams: { 
         </Link>
       </p>
 
+      <section className="mb-6 grid gap-4 md:grid-cols-2">
+        <div className="rounded-card border border-border bg-surface p-4">
+          <p className="font-medium text-ink-900">LYNVO design for every mailbox</p>
+          <p className="mt-1 text-xs text-text-primary/60">
+            {boxes.filter((box) => box.branded).length} of {boxes.length} mailboxes send with the logo header and brand colours. Switch them all at once, or per mailbox below.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={setAllMailboxes}>
+              <input type="hidden" name="field" value="branded" />
+              <input type="hidden" name="value" value="1" />
+              <button type="submit" className="rounded-card bg-brand-700 px-3 py-1.5 text-sm font-medium text-text-inverse hover:bg-ink-900">
+                Turn on for all
+              </button>
+            </form>
+            <form action={setAllMailboxes}>
+              <input type="hidden" name="field" value="branded" />
+              <input type="hidden" name="value" value="0" />
+              <button type="submit" className="rounded-card border border-border px-3 py-1.5 text-sm hover:bg-canvas-warm">
+                Turn off for all
+              </button>
+            </form>
+          </div>
+        </div>
+        <div className="rounded-card border border-border bg-surface p-4">
+          <p className="font-medium text-ink-900">Outreach rules</p>
+          <p className="mt-1 text-xs text-text-primary/60">
+            {boxes.filter((box) => box.outreach).length} mailboxes add the postal address, opt-out link and unsubscribe headers. Leave support, accounts and personal replies off: those are not marketing.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <form action={setAllMailboxes}>
+              <input type="hidden" name="field" value="outreach" />
+              <input type="hidden" name="value" value="sales" />
+              <button type="submit" className="rounded-card border border-border px-3 py-1.5 text-sm hover:bg-canvas-warm">
+                On for sales, marketing &amp; hello only
+              </button>
+            </form>
+            <form action={setAllMailboxes}>
+              <input type="hidden" name="field" value="outreach" />
+              <input type="hidden" name="value" value="1" />
+              <button type="submit" className="rounded-card border border-border px-3 py-1.5 text-sm hover:bg-canvas-warm">
+                On for all
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+
       <div className="overflow-x-auto rounded-card border border-border bg-surface">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-canvas-warm">
@@ -202,6 +262,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: { 
                       {box.kind === "personal" ? "Personal" : "Shared"}
                       {box.catch_all && " · catch-all"}
                       {box.branded && " · LYNVO design"}
+                      {box.outreach && " · outreach rules"}
                       {!box.active && " · disabled"}
                     </p>
                   </td>
@@ -287,6 +348,77 @@ export default async function MailboxesPage({ searchParams }: { searchParams: { 
           );
         })}
       </div>
+
+      <section id="do-not-contact" className="mt-10">
+        <h2 className="font-display text-xl font-semibold text-ink-900">Do-not-contact list</h2>
+        <p className="mt-1 max-w-3xl text-sm text-text-primary/70">
+          People who opted out of sales and marketing email: through the link in an email, one-click unsubscribe in Gmail or Outlook, by replying
+          &ldquo;unsubscribe&rdquo; to an outreach mailbox, or added by you. Outreach mailboxes, CRM emails and subscriber updates skip them. Keep entries:
+          they prove the opt-out was honoured.
+        </p>
+        {searchParams.dnc && (
+          <p role="status" className="mt-3 text-sm text-success">
+            {searchParams.dnc === "added" ? "Added to the do-not-contact list." : "Removed from the do-not-contact list."}
+          </p>
+        )}
+        <form action={addSuppression} className="mt-4 flex flex-wrap items-end gap-2">
+          <div>
+            <label htmlFor="dnc-email" className={LABEL}>
+              Email
+            </label>
+            <input id="dnc-email" name="email" type="email" required className={FIELD} placeholder="someone@company.com" />
+          </div>
+          <div className="min-w-[14rem] flex-1">
+            <label htmlFor="dnc-note" className={LABEL}>
+              Note
+            </label>
+            <input id="dnc-note" name="note" className={FIELD} placeholder="e.g. asked on the phone not to email" />
+          </div>
+          <button type="submit" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900">
+            Add
+          </button>
+        </form>
+        {suppressions.length === 0 ? (
+          <p className="mt-4 rounded-card border border-dashed border-border p-6 text-center text-sm text-text-primary/65">Nobody has opted out.</p>
+        ) : (
+          <div className="mt-4 overflow-x-auto rounded-card border border-border bg-surface">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border bg-canvas-warm">
+                <tr>
+                  <th className="px-4 py-3 font-medium text-ink-900">Email</th>
+                  <th className="px-4 py-3 font-medium text-ink-900">How</th>
+                  <th className="px-4 py-3 font-medium text-ink-900">When</th>
+                  <th className="px-4 py-3" />
+                </tr>
+              </thead>
+              <tbody>
+                {suppressions.map((row) => (
+                  <tr key={row.id} className="border-b border-border last:border-0">
+                    <td className="px-4 py-3 font-medium text-ink-900">{row.email}</td>
+                    <td className="px-4 py-3 text-text-primary/75">
+                      {SUPPRESSION_REASONS[row.reason] ?? row.reason}
+                      {(row.source || row.note) && <span className="block text-xs text-text-primary/55">{[row.source, row.note].filter(Boolean).join(" · ")}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-text-primary/65">{row.created_at.slice(0, 10)}</td>
+                    <td className="px-4 py-3 text-right">
+                      <form action={removeSuppression}>
+                        <input type="hidden" name="id" value={row.id} />
+                        <button
+                          type="submit"
+                          className="text-sm text-brand-700 underline"
+                          title="Only if they asked to hear from you again"
+                        >
+                          Remove
+                        </button>
+                      </form>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

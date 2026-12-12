@@ -1232,6 +1232,7 @@ export const TABLES: Record<string, TableMeta> = {
         "signature": "text",
         "catch_all": "bool",
         "branded": "bool",
+        "outreach": "bool",
         "active": "bool",
         "created_at": "text",
         "updated_at": "text"
@@ -1328,6 +1329,12 @@ export const TABLES: Record<string, TableMeta> = {
         "created_at": "text"
       },
       "relations": { "sent_by": "profiles" },
+      "pk": ["id"]
+    },
+    // migrations/0010_email_compliance.sql
+    "email_suppressions": {
+      "columns": { "id": "text", "email": "text", "reason": "text", "source": "text", "note": "text", "created_by": "text", "created_at": "text" },
+      "relations": { "created_by": "profiles" },
       "pk": ["id"]
     }
 };

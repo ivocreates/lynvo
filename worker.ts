@@ -32,21 +32,28 @@ type Ctx = { waitUntil(promise: Promise<unknown>): void };
 const MAX_BODY = 400_000; // characters per text / html body kept in D1
 const MAX_ATTACHMENT = 15 * 1024 * 1024;
 
-type Box = { id: string; address: string; forward_to: string | null };
+type Box = { id: string; address: string; forward_to: string | null; outreach: number | null };
+
+// Same rule as isOptOutReply() in lib/compliance.ts (that module is server-only, so it isn't imported here).
+const OPT_OUT = /^\s*(unsubscribe|stop|remove me|opt[\s-]?out|please remove|take me off|do not (email|contact)|don'?t (email|contact))\b/i;
+function isOptOutReply(subject: string, text: string) {
+  const firstLines = text.replace(/\r\n/g, "\n").split("\n").filter((line) => line.trim() && !line.startsWith(">")).slice(0, 2).join(" ");
+  return OPT_OUT.test(subject.replace(/^\s*(re|aw)\s*:\s*/i, "")) || OPT_OUT.test(firstLines);
+}
 
 async function findMailbox(db: D1, address: string): Promise<Box | null> {
   const exact = await db
-    .prepare("select id, address, forward_to from mailboxes where lower(address) = ? and active = 1")
+    .prepare("select id, address, forward_to, outreach from mailboxes where lower(address) = ? and active = 1")
     .bind(address.toLowerCase())
     .first<Box>();
   if (exact) return exact;
   // Plus addressing: hello+leads@lynvo.studio → hello@lynvo.studio.
   const plain = address.toLowerCase().replace(/\+[^@]*@/, "@");
   if (plain !== address.toLowerCase()) {
-    const box = await db.prepare("select id, address, forward_to from mailboxes where lower(address) = ? and active = 1").bind(plain).first<Box>();
+    const box = await db.prepare("select id, address, forward_to, outreach from mailboxes where lower(address) = ? and active = 1").bind(plain).first<Box>();
     if (box) return box;
   }
-  return db.prepare("select id, address, forward_to from mailboxes where catch_all = 1 and active = 1 order by created_at limit 1").first<Box>();
+  return db.prepare("select id, address, forward_to, outreach from mailboxes where catch_all = 1 and active = 1 order by created_at limit 1").first<Box>();
 }
 
 const safeName = (name: string) => name.replace(/[^\w.\- ]+/g, "_").slice(0, 120) || "attachment";
@@ -138,6 +145,21 @@ async function receive(message: EmailMessage, env: Env) {
       new Date().toISOString()
     )
     .run();
+
+  // "Unsubscribe" / "remove me" replies to sales and marketing mail: on the do-not-contact list at once.
+  if (mailbox.outreach && fromAddress && isOptOutReply(subject, text)) {
+    try {
+      const email = fromAddress.toLowerCase();
+      await env.DB.prepare(
+        "insert or ignore into email_suppressions (id, email, reason, source, note) values (?, ?, 'reply', ?, ?)"
+      )
+        .bind(crypto.randomUUID(), email, `reply to ${mailbox.address}`, subject.slice(0, 200))
+        .run();
+      await env.DB.prepare("update subscribers set status = 'unsubscribed' where lower(email) = ?").bind(email).run();
+    } catch (error) {
+      console.warn("[mail] could not record opt-out reply:", error);
+    }
+  }
 
   // Optional copy to a personal inbox (must be a verified destination in Email Routing).
   if (mailbox.forward_to) {

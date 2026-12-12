@@ -3,6 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/db/server";
 import { brandedHtml } from "@/lib/email-template";
 import { getAppUrl, getStudioUrl, getTechUrl } from "@/lib/env";
+import { senderIdentity, suppressedAmong } from "@/lib/compliance";
 
 /**
  * Updates subscribers (migration 0009): clients and website visitors who get
@@ -47,6 +48,8 @@ export const unsubscribeUrl = (token: string) => `${getStudioUrl()}/unsubscribe/
 export async function upsertSubscriber(input: { email: string; name?: string | null; clientId?: string | null; topics?: Topic[]; source: "website" | "manual" | "client" }) {
   const email = input.email.trim().toLowerCase();
   if (!isEmailAddress(email)) return { ok: false as const, reason: "invalid" as const };
+  // Someone on the do-not-contact list is only added if they sign up themselves.
+  if (input.source !== "website" && (await suppressedAmong([email])).size > 0) return { ok: true as const, created: false, skipped: "unsubscribed" as const };
   const db = createAdminClient();
   const { data: existing } = await db.from("subscribers").select("id, status, topics, name, client_id").eq("email", email).maybeSingle();
   const topics = input.topics?.length ? input.topics : ALL_TOPICS;
@@ -134,7 +137,7 @@ export async function pendingAnnouncements(): Promise<Announcement[]> {
   return list;
 }
 
-export function updateEmail(input: { topic: Topic; subject: string; body: string; link: string | null; linkLabel?: string | null; name: string | null; token: string }) {
+export function updateEmail(input: { topic: Topic; subject: string; body: string; link: string | null; linkLabel?: string | null; name: string | null; token: string; sender?: string }) {
   const stamp = TOPICS.find((topic) => topic.value === input.topic)?.stamp ?? "LYNVO UPDATE";
   const paragraphs = [input.name ? `Hi ${input.name.split(" ")[0]},` : "Hi,", ...input.body.replace(/\r\n/g, "\n").split(/\n{2,}/).map((block) => block.trim()).filter(Boolean)];
   const unsubscribe = unsubscribeUrl(input.token);
@@ -146,11 +149,11 @@ export function updateEmail(input: { topic: Topic; subject: string; body: string
         heading: input.subject,
         paragraphs,
         button: input.link ? { label: input.linkLabel || "Read more", url: input.link } : undefined,
-        footerNote: `You're getting this because you subscribed to LYNVO updates. Unsubscribe: ${unsubscribe}`,
+        footerNote: `${input.sender ? `${input.sender}\n` : ""}You're getting this because you subscribed to LYNVO updates. Unsubscribe: ${unsubscribe}`,
       },
       getAppUrl()
     ),
-    text: `${paragraphs.join("\n\n")}${input.link ? `\n\n${input.linkLabel || "Read more"}: ${input.link}` : ""}\n\n—\nLYNVO\nUnsubscribe: ${unsubscribe}`,
+    text: `${paragraphs.join("\n\n")}${input.link ? `\n\n${input.linkLabel || "Read more"}: ${input.link}` : ""}\n\n—\n${input.sender ?? "LYNVO"}\nUnsubscribe: ${unsubscribe}`,
     unsubscribe,
   };
 }
@@ -181,7 +184,10 @@ export async function sendUpdate(input: { topic: Topic; subject: string; body: s
     recipients = [{ email: input.testTo, name: null, token: "test-preview" }];
   } else {
     const { data } = await createAdminClient().from("subscribers").select("email, name, token, topics").eq("status", "active").limit(5000);
-    recipients = ((data ?? []) as (Subscriber & { topics: Topic[] })[]).filter((row) => (row.topics ?? ALL_TOPICS).includes(input.topic));
+    const interested = ((data ?? []) as (Subscriber & { topics: Topic[] })[]).filter((row) => (row.topics ?? ALL_TOPICS).includes(input.topic));
+    // The do-not-contact list wins over a subscription.
+    const blocked = await suppressedAmong(interested.map((row) => row.email));
+    recipients = interested.filter((row) => !blocked.has(row.email.toLowerCase()));
   }
   if (recipients.length === 0) return { ok: false as const, message: "Nobody is subscribed to this topic yet.", recipients: 0, delivered: 0 };
 
@@ -189,9 +195,11 @@ export async function sendUpdate(input: { topic: Topic; subject: string; body: s
   const fallback = process.env.EMAIL_FALLBACK_FROM || FALLBACK_FROM;
   let delivered = 0;
   let sender = from;
+  // CAN-SPAM and the EU rules: commercial mail names the sender and its postal address.
+  const identity = (await senderIdentity()).line;
   for (let index = 0; index < recipients.length; index += 100) {
     const chunk = recipients.slice(index, index + 100).map((person) => {
-      const email = updateEmail({ ...input, name: person.name, token: person.token });
+      const email = updateEmail({ ...input, name: person.name, token: person.token, sender: identity });
       return {
         to: [person.email],
         subject: input.subject.slice(0, 250),

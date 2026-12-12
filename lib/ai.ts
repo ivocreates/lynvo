@@ -243,11 +243,11 @@ export function draftOutreach(input: {
   const lead = input.lead;
   const abroad = Boolean(lead.country && !/^(india|in|bharat)$/i.test(lead.country.trim()));
   const language = abroad
-    ? `The business is in ${lead.country}. Write in clear, natural business English for that market (no Indian idioms, no rupee prices). Mention we work remotely across time zones and can meet in their business hours. End cold emails with one polite opt-out line.`
+    ? `The business is in ${lead.country}. Write in clear, natural business English for that market (no Indian idioms, no rupee prices). Mention we work remotely across time zones and can meet in their business hours. Say in one line how we found them (e.g. their website or Google listing). Do not add an unsubscribe line or postal address: the email footer adds both.`
     : "Write in simple Indian English.";
   return structured({
     schema: outreachSchema,
-    system: COMPANY_CONTEXT + ` ${language} Be honest: never invent facts, prices, results or client names.`,
+    system: COMPANY_CONTEXT + ` ${language} Be honest: never invent facts, prices, results or client names. The subject must describe the email truthfully (no fake "Re:" or "Fwd:", no false urgency).`,
     instructions: `${channelRule}\nGoal: ${input.goal || "book a short meeting with our partners"}.\nSign off as ${input.sender} from LYNVO.`,
     data: [
       `Business: ${lead.company}`,

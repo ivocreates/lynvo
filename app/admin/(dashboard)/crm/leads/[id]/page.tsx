@@ -101,6 +101,7 @@ export default async function LeadPage({
     email: "Add a subject, a message and the lead's email first.",
     send: "The email could not be sent. Check the email settings and try again.",
     mailbox: "Could not send from that mailbox. Its domain may not be verified in Resend yet (see docs/MAILBOXES.md).",
+    optout: "This lead asked not to be contacted (they are on the do-not-contact list), so nothing was sent.",
   };
   const meeting = lead.meeting_at ? isoToIst(lead.meeting_at) : null;
   const success = searchParams.saved === "meeting"

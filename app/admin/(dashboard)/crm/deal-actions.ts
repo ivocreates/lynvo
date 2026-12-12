@@ -1,5 +1,6 @@
 "use server";
 
+import { suppressedAmong } from "@/lib/compliance";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
@@ -138,6 +139,8 @@ export async function sendLeadEmail(formData: FormData) {
   const { data: lead } = await db.from("crm_leads").select("email").eq("id", id).maybeSingle();
   const to = String(lead?.email ?? "");
   if (!EMAIL.test(to) || subject.length < 2 || body.length < 10) redirect(`/admin/crm/leads/${id}?error=email#outreach`);
+  // Sales email is commercial: never write to someone who opted out.
+  if ((await suppressedAmong([to])).size > 0) redirect(`/admin/crm/leads/${id}?error=optout#outreach`);
 
   // From a LYNVO mailbox (sales@, hello@, your own) when one is picked: the reply lands in Mail.
   const mailbox = formData.get("mailbox_id") ? await mailboxFor(actor, String(formData.get("mailbox_id"))) : null;

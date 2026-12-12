@@ -32,6 +32,8 @@ export async function subscribe(_prev: SubscribeState, formData: FormData): Prom
 
   const result = await upsertSubscriber({ email, source: "website" });
   if (!result.ok) return { ok: false, message: "Something went wrong. Please try again." };
+  // Signing up themselves is fresh consent: an earlier opt-out no longer applies.
+  await createAdminClient().from("email_suppressions").delete().eq("email", email);
 
   if (result.created) {
     const { data } = await createAdminClient().from("subscribers").select("token").eq("email", email).maybeSingle();

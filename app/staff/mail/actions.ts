@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireTeamMember } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/server";
+import { suppress } from "@/lib/compliance";
 import { isFolder, mailboxFor, messageFor, parseAddressList, sendFromMailbox } from "@/lib/mail";
 
 export type SendState = { ok: boolean; message: string };
@@ -63,4 +64,14 @@ export async function markUnread(formData: FormData) {
   await createAdminClient().from("mail_messages").update({ read_at: null }).eq("id", found.message.id);
   revalidatePath("/staff/mail");
   redirect(`/staff/mail?box=${found.mailbox.id}&folder=${found.message.folder}`);
+}
+
+/** The sender asked not to get sales or marketing email: put them on the do-not-contact list. */
+export async function doNotContact(formData: FormData) {
+  const profile = await requireTeamMember();
+  const found = await messageFor(profile, String(formData.get("id") ?? ""));
+  if (!found) redirect("/staff/mail");
+  await suppress(found.message.from_address, "manual", { source: `from mail to ${found.mailbox.address}`, note: found.message.subject.slice(0, 200), by: profile.id });
+  revalidatePath(`/staff/mail/${found.message.id}`);
+  redirect(`/staff/mail/${found.message.id}?dnc=1`);
 }

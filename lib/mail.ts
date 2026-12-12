@@ -6,6 +6,7 @@ import { ROLE_RANK, isRole, type Role } from "@/lib/roles";
 import type { Profile } from "@/lib/auth";
 import { brandedHtml } from "@/lib/email-template";
 import { getAppUrl } from "@/lib/env";
+import { outreachFooter, suppressedAmong } from "@/lib/compliance";
 
 /**
  * LYNVO mailboxes (migration 0008). Incoming mail is stored by worker.ts
@@ -35,6 +36,8 @@ export type Mailbox = {
   active: boolean;
   /** Send in the LYNVO email design with the logo (migration 0009). */
   branded: boolean;
+  /** Commercial outreach: postal address, opt-out link, List-Unsubscribe, do-not-contact check (migration 0010). */
+  outreach: boolean;
 };
 
 export type MailAttachment = { filename: string; mimeType: string; size: number; key: string };
@@ -145,7 +148,7 @@ function textToHtml(text: string) {
  * the message as paragraphs, the signature as a sender block. Quoted replies
  * (lines starting with ">") stay plain at the end.
  */
-export function mailboxBrandedHtml(mailbox: Pick<Mailbox, "address" | "display_name">, message: string, signature: string | null, senderName?: string) {
+export function mailboxBrandedHtml(mailbox: Pick<Mailbox, "address" | "display_name">, message: string, signature: string | null, senderName?: string, legalFooter?: string) {
   const lines = message.replace(/\r\n/g, "\n").split("\n");
   const quoteStart = lines.findIndex((line, index) => line.startsWith(">") || (/^On .+wrote:$/.test(line) && lines[index + 1]?.startsWith(">")));
   const own = (quoteStart >= 0 ? lines.slice(0, quoteStart) : lines).join("\n").trim();
@@ -158,6 +161,7 @@ export function mailboxBrandedHtml(mailbox: Pick<Mailbox, "address" | "display_n
       paragraphs,
       signature: signature?.trim() || [senderName, mailbox.display_name, mailbox.address].filter(Boolean).join("\n"),
       contactLine: `Reply to this email or write to ${mailbox.address}.`,
+      ...(legalFooter ? { footerNote: legalFooter } : {}),
     },
     getAppUrl()
   );
@@ -182,10 +186,27 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
   const cc = input.cc.filter((address) => isEmail(address) && !to.includes(address)).slice(0, 20);
   if (to.length === 0) return { ok: false, message: "Add at least one valid recipient." };
 
+  // Outreach mailboxes never write to anyone on the do-not-contact list.
+  if (input.mailbox.outreach) {
+    const blocked = await suppressedAmong([...to, ...cc]);
+    if (blocked.size > 0) {
+      return { ok: false, message: `${[...blocked].join(", ")} asked not to be contacted (do-not-contact list). Remove them from the recipients.` };
+    }
+  }
+
   const signature = input.mailbox.signature?.trim();
   const fromName = input.mailbox.kind === "personal" ? input.mailbox.display_name : `${input.senderName} · ${input.mailbox.display_name}`;
-  const body = signature ? `${input.text.trim()}\n\n--\n${signature}` : input.text.trim();
+  const footer = input.mailbox.outreach ? await outreachFooter(to[0]) : null;
+  const signed = signature ? `${input.text.trim()}\n\n--\n${signature}` : input.text.trim();
+  const body = footer ? `${signed}\n\n—\n${footer.text}` : signed;
   const references = input.inReplyTo?.message_id ? [input.inReplyTo.message_id] : [];
+  const headers: Record<string, string> = {
+    ...(references.length ? { "In-Reply-To": references[0], References: references.join(" ") } : {}),
+    // RFC 8058 one-click unsubscribe, required by Gmail and Yahoo for marketing mail.
+    ...(footer
+      ? { "List-Unsubscribe": `<${footer.links.oneClick}>, <mailto:${input.mailbox.address}?subject=unsubscribe>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+      : {}),
+  };
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
@@ -197,8 +218,8 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       reply_to: input.mailbox.address,
       subject: input.subject.slice(0, 250) || "(no subject)",
       text: body,
-      html: input.mailbox.branded ? mailboxBrandedHtml(input.mailbox, input.text.trim(), signature ?? null, input.senderName) : textToHtml(body),
-      ...(references.length ? { headers: { "In-Reply-To": references[0], References: references.join(" ") } } : {}),
+      html: input.mailbox.branded ? mailboxBrandedHtml(input.mailbox, input.text.trim(), signature ?? null, input.senderName, footer?.html) : textToHtml(body),
+      ...(Object.keys(headers).length ? { headers } : {}),
     }),
   }).catch((error: unknown) => ({ ok: false, status: 0, text: async () => String(error) }) as Response);
 

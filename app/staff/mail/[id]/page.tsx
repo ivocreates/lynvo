@@ -5,7 +5,8 @@ import { requireTeamMember } from "@/lib/auth";
 import { createAdminClient } from "@/lib/db/server";
 import { messageFor, type MailMessage } from "@/lib/mail";
 import MailComposer from "@/components/mail/mail-composer";
-import { markUnread, moveMessage, toggleStar } from "../actions";
+import { doNotContact, markUnread, moveMessage, toggleStar } from "../actions";
+import { suppressedAmong } from "@/lib/compliance";
 
 export const metadata = { title: "Mail" };
 
@@ -22,12 +23,13 @@ function quote(message: MailMessage) {
   return `\n\nOn ${date}, ${message.from_name || message.from_address} wrote:\n${body}`;
 }
 
-export default async function MailMessagePage({ params, searchParams }: { params: { id: string }; searchParams: { sent?: string } }) {
+export default async function MailMessagePage({ params, searchParams }: { params: { id: string }; searchParams: { sent?: string; dnc?: string } }) {
   const profile = await requireTeamMember();
   const found = await messageFor(profile, params.id);
   if (!found) notFound();
   const { message, mailbox } = found;
   const db = createAdminClient();
+  const blocked = message.direction === "in" && (await suppressedAmong([message.from_address])).size > 0;
 
   if (message.direction === "in" && !message.read_at) {
     await db.from("mail_messages").update({ read_at: new Date().toISOString() }).eq("id", message.id);
@@ -53,6 +55,11 @@ export default async function MailMessagePage({ params, searchParams }: { params
       </Link>
       <h1 className="mt-3 font-display text-2xl font-semibold text-ink-900 sm:text-3xl">{message.subject}</h1>
       {searchParams.sent && <p className="mt-3 rounded-card border border-success/40 bg-success/10 px-4 py-2 text-sm text-success">Reply sent.</p>}
+      {(searchParams.dnc || blocked) && message.direction === "in" && (
+        <p className="mt-3 rounded-card border border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning">
+          {message.from_address} is on the do-not-contact list: outreach mailboxes and the CRM won&apos;t email them. A reply to their own question is still fine.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         <form action={toggleStar}>
@@ -78,6 +85,14 @@ export default async function MailMessagePage({ params, searchParams }: { params
               </button>
             </form>
           ))}
+        {message.direction === "in" && !blocked && (
+          <form action={doNotContact}>
+            <input type="hidden" name="id" value={message.id} />
+            <button type="submit" className={BUTTON} title="They asked not to get sales or marketing email">
+              Do not contact
+            </button>
+          </form>
+        )}
       </div>
 
       <div className="mt-6 space-y-4">
