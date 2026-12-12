@@ -30,6 +30,8 @@ export const LEAD_SOURCES = [
   { value: "justdial", label: "JustDial / IndiaMART" },
   { value: "facebook", label: "Facebook" },
   { value: "ai_import", label: "AI import" },
+  { value: "lead_finder", label: "Lead finder (maps)" },
+  { value: "ivr", label: "Phone / IVR" },
   { value: "walk_in", label: "Walk-in / visit" },
   { value: "event", label: "Event / networking" },
   { value: "other", label: "Other" },

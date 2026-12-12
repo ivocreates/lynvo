@@ -1336,5 +1336,26 @@ export const TABLES: Record<string, TableMeta> = {
       "columns": { "id": "text", "email": "text", "reason": "text", "source": "text", "note": "text", "created_by": "text", "created_at": "text" },
       "relations": { "created_by": "profiles" },
       "pk": ["id"]
+    },
+    // migrations/0011_growth_tools.sql
+    "wa_contacts": {
+      "columns": { "id": "text", "phone": "text", "name": "text", "lead_id": "text", "last_inbound_at": "text", "last_message_at": "text", "last_snippet": "text", "unread": "int", "bot_paused": "bool", "opted_out": "bool", "assigned_to": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "lead_id": "crm_leads", "assigned_to": "profiles" },
+      "pk": ["id"]
+    },
+    "wa_messages": {
+      "columns": { "id": "text", "contact_id": "text", "wa_message_id": "text", "direction": "text", "kind": "text", "body": "text", "media_id": "text", "status": "text", "error": "text", "automated": "bool", "sent_by": "text", "created_at": "text" },
+      "relations": { "contact_id": "wa_contacts", "sent_by": "profiles" },
+      "pk": ["id"]
+    },
+    "social_posts": {
+      "columns": { "id": "text", "title": "text", "caption": "text", "link_url": "text", "media_url": "text", "media_kind": "text", "ai_media": "bool", "channels": "json", "status": "text", "scheduled_at": "text", "published_at": "text", "results": "json", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "created_by": "profiles" },
+      "pk": ["id"]
+    },
+    "voice_sessions": {
+      "columns": { "id": "text", "provider": "text", "call_id": "text", "from_number": "text", "to_number": "text", "transcript": "json", "menu_choice": "text", "voicemail_url": "text", "summary": "text", "lead_id": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "lead_id": "crm_leads" },
+      "pk": ["id"]
     }
 };

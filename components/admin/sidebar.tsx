@@ -53,6 +53,12 @@ import {
   Send,
   Stamp,
   Search,
+  Rocket,
+  MessageCircle,
+  MapPinned,
+  Clapperboard,
+  Voicemail,
+  SlidersHorizontal,
 } from "lucide-react";
 import { ROLE_RANK, type Role } from "@/lib/roles";
 import type { Permission } from "@/lib/permissions";
@@ -96,6 +102,19 @@ const GROUPS: NavGroup[] = [
     ],
   },
   {
+    key: "growth",
+    label: "Growth & automation",
+    icon: Rocket,
+    items: [
+      { href: "/admin/growth", label: "Overview & connections", icon: Rocket, permission: "crm" },
+      { href: "/admin/growth/finder", label: "Lead finder", icon: MapPinned, permission: "crm" },
+      { href: "/admin/growth/whatsapp", label: "WhatsApp inbox", icon: MessageCircle, permission: "crm" },
+      { href: "/admin/growth/social", label: "Social studio", icon: Clapperboard, permission: "crm" },
+      { href: "/admin/growth/phone", label: "Phone menu & AI receptionist", icon: Voicemail, permission: "crm" },
+      { href: "/admin/growth/settings", label: "Automation settings", icon: SlidersHorizontal, permission: "crm" },
+    ],
+  },
+  {
     key: "clients",
     label: "Clients & billing",
     icon: Building2,
@@ -131,6 +150,7 @@ const GROUPS: NavGroup[] = [
       { href: "/admin/reviews", label: "Reviews", icon: Star, permission: "website" },
       { href: "/admin/blog", label: "Blog", icon: FileText, permission: "website", section: "Publish" },
       { href: "/admin/subscribers", label: "Updates & subscribers", icon: Send, permission: "website" },
+      { href: "/admin/growth/social", label: "Social studio", icon: Clapperboard, permission: "website" },
       { href: "/admin/careers", label: "Careers", icon: Briefcase, permission: "website" },
       { href: "/admin/faqs", label: "FAQs", icon: HelpCircle, permission: "website" },
       { href: "/admin/sites", label: "Site copy (studio & tech)", icon: Cpu, permission: "website", section: "Pages" },
@@ -275,7 +295,7 @@ export default function Sidebar({ role, permissions }: { role: Role; permissions
         <ul className="space-y-1">
           {results.length === 0 && <li className="px-3 py-2 text-sm text-text-inverse/50">No page matches.</li>}
           {results.map(({ item, group }) => (
-            <li key={item.href} onClick={() => setFilter("")}>
+            <li key={`${group}:${item.href}`} onClick={() => setFilter("")}>
               <NavLink item={item} pathname={pathname} hint={group} />
             </li>
           ))}

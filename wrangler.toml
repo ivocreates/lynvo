@@ -28,6 +28,10 @@ binding = "AI"
 [browser]
 binding = "BROWSER"
 
+# Every 10 minutes: publish scheduled social posts (worker.ts → scheduled → /api/cron).
+[triggers]
+crons = ["*/10 * * * *"]
+
 [assets]
 binding = "ASSETS"
 directory = ".open-next/assets"

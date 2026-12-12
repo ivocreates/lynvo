@@ -17,7 +17,7 @@ type D1 = {
   prepare(sql: string): { bind(...values: unknown[]): { first<T>(): Promise<T | null>; run(): Promise<unknown> }; first<T>(): Promise<T | null> };
 };
 type R2 = { put(key: string, value: ArrayBuffer | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown> };
-type Env = { DB: D1; MEDIA: R2 };
+type Env = { DB: D1; MEDIA: R2; BETTER_AUTH_SECRET?: string; APP_URL?: string };
 type EmailMessage = {
   from: string;
   to: string;
@@ -173,6 +173,23 @@ async function receive(message: EmailMessage, env: Env) {
 
 export default {
   fetch: handler.fetch,
+  /**
+   * Cron (wrangler.toml [triggers]): publishes scheduled social posts and
+   * finishes Instagram reels still processing. Runs the app route in-process,
+   * authenticated with the auth secret (never leaves the Worker).
+   */
+  async scheduled(_event: unknown, env: Env, ctx: Ctx) {
+    if (!env.BETTER_AUTH_SECRET) return;
+    const base = (env.APP_URL || "https://app.lynvo.studio").replace(/\/+$/, "");
+    const request = new Request(`${base}/api/cron`, { method: "POST", headers: { "x-cron-secret": env.BETTER_AUTH_SECRET } });
+    ctx.waitUntil(
+      Promise.resolve(handler.fetch(request, env, ctx))
+        .then(async (response: Response) => {
+          if (!response.ok) console.warn("[cron] tick returned", response.status, await response.text());
+        })
+        .catch((error: unknown) => console.error("[cron] tick failed:", error))
+    );
+  },
   async email(message: EmailMessage, env: Env, _ctx: Ctx) {
     try {
       await receive(message, env);

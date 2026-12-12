@@ -351,6 +351,11 @@ export const POLICIES: Record<string, TablePolicy> = {
   job_roles: managedBy(isAdmin, (ctx) => [isTeamMember(ctx)]),
   crm_referrals: managedBy((ctx) => perm(ctx, "crm")),
   telephony_calls: managedBy((ctx) => perm(ctx, "crm")),
+  // ---------------------------------------------------------------- migration 0011 (growth tools)
+  wa_contacts: managedBy((ctx) => perm(ctx, "crm")),
+  wa_messages: managedBy((ctx) => perm(ctx, "crm")),
+  voice_sessions: managedBy((ctx) => perm(ctx, "crm")),
+  social_posts: managedBy((ctx) => perm(ctx, "website") || perm(ctx, "crm")),
   // Public signing goes through a verified token with the system client; this is the admin side.
   signature_requests: managedBy((ctx) => perm(ctx, "letters")),
   work_categories: content(`"work_categories".active = 1`),

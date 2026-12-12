@@ -155,6 +155,26 @@ appear for. Check it monthly.
 
 ---
 
+## 9. Growth & automation (lead finder, WhatsApp, social, phone menu)
+
+New in LYNVO OS → **Growth & automation**. Full steps: [GROWTH-TOOLS.md](GROWTH-TOOLS.md).
+
+1. Deploy as in step 1: `npm run db:migrate:remote` (applies **0011_growth_tools.sql**), then
+   `npm run deploy:cf`.
+2. **Works straight away:** Lead finder, plus AI captions and images in the Social studio.
+3. **WhatsApp** (about 30 minutes): Meta developer app → WhatsApp → number → 4 secrets → webhook
+   `https://app.lynvo.studio/api/whatsapp`. Use a **new SIM**: a number on the API can't stay in the
+   WhatsApp phone app.
+4. **Facebook + Instagram publishing** (about 20 minutes, same Meta app): system-user token → 3 secrets.
+5. **Telegram channel** (5 minutes, optional): BotFather token + channel name.
+6. **Phone menu / AI receptionist** (optional, needs a Twilio, Telnyx or SignalWire number): set
+   `TELEPHONY_WEBHOOK_SECRET` and the two webhook URLs shown on the Phone page.
+7. Keep **Websites → Services** and **FAQs** accurate. The WhatsApp and phone AI only answer from them.
+8. Give Vidya the **Marketing & sales (crm)** permission (she probably has it already). The new tools
+   appear in her menu.
+
+---
+
 ## Email to overseas clients: fix DMARC (5 minutes)
 
 lynvo.tech has two DMARC records (counts as none) and lynvo.studio has none. Exact records to add

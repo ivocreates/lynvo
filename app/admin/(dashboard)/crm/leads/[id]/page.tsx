@@ -29,6 +29,9 @@ import OutreachComposer from "@/components/crm/outreach-composer";
 import { mailboxesFor } from "@/lib/mail";
 import { PROJECT_STAGES, PROJECT_STAGE_LABELS, PROJECT_STAGE_TONES } from "@/lib/company";
 import { isoToIst } from "@/lib/calendar";
+import { isConnected } from "@/lib/growth/config";
+import { openChatForLead } from "../../../growth/actions";
+import ClickToCall from "@/components/growth/click-to-call";
 
 const FIELD =
   "mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm focus:border-brand-700 focus:outline-none";
@@ -159,10 +162,18 @@ export default async function LeadPage({
               Call {lead.phone}
             </a>
           )}
+          {lead.phone && isConnected("click_to_call") && <ClickToCall leadId={lead.id} />}
           {wa && (
             <a href={wa} target="_blank" rel="noreferrer" className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
               WhatsApp
             </a>
+          )}
+          {lead.phone && isConnected("whatsapp") && (
+            <form action={openChatForLead.bind(null, lead.id)}>
+              <button type="submit" className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
+                Business WhatsApp inbox
+              </button>
+            </form>
           )}
           {lead.email && (
             <a href={`mailto:${lead.email}`} className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
