@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, Search, X } from "lucide-react";
 
 /**
  * Phone header with a slide-out menu. Replaces the full sidebar that used to
@@ -62,6 +62,14 @@ export default function MobileShell({
         <Link href={homeHref} className="font-display text-base font-semibold text-ink-900">
           {title}
         </Link>
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new Event("lynvo:open-palette"))}
+          aria-label="Search"
+          className="ml-auto inline-flex h-11 w-11 items-center justify-center rounded-card text-ink-900 hover:bg-canvas-warm"
+        >
+          <Search aria-hidden className="h-5 w-5" />
+        </button>
       </header>
 
       <div

@@ -6,7 +6,7 @@ import { LayoutDashboard, Menu } from "lucide-react";
 import type { Role } from "@/lib/roles";
 import type { Permission } from "@/lib/permissions";
 import type { Workspace } from "@/lib/company";
-import { isStaffNavActive, visibleStaffNav } from "@/components/staff/sidebar";
+import { isStaffNavActive, visibleStaffNav } from "@/lib/staff-nav";
 
 /** Pages that already have their own bottom action bar on phones. */
 const OWN_BAR = [/^\/admin\/crm\/leads\/[^/]+$/];

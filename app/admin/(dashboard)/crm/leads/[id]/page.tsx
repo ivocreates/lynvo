@@ -176,9 +176,13 @@ export default async function LeadPage({
             </form>
           )}
           {lead.email && (
-            <a href={`mailto:${lead.email}`} className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
+            <Link
+              href={`/staff/mail?compose=1&to=${encodeURIComponent(lead.email)}&subject=${encodeURIComponent(lead.company)}`}
+              title="Write from your LYNVO mailbox"
+              className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm"
+            >
               Email
-            </a>
+            </Link>
           )}
         </div>
       </div>

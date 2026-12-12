@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { createAdminClient } from "@/lib/db/server";
 import { getMediaBucket } from "@/lib/db/cloudflare";
 import { ROLE_RANK, isRole, type Role } from "@/lib/roles";
@@ -94,8 +95,8 @@ export function canOpen(mailbox: Mailbox, profile: Pick<Profile, "id" | "role">,
   return Boolean(mailbox.min_role && isRole(mailbox.min_role) && ROLE_RANK[profile.role as Role] >= ROLE_RANK[mailbox.min_role as Role]);
 }
 
-/** The mailboxes this person can open, personal first, with unread counts. */
-export async function mailboxesFor(profile: Profile) {
+/** The mailboxes this person can open, personal first, with unread counts (once per request). */
+export const mailboxesFor = cache(async function mailboxesFor(profile: Profile) {
   const db = createAdminClient();
   const [{ data: boxes }, { data: memberships }, jobRole, { data: unread }] = await Promise.all([
     db.from("mailboxes").select("*").eq("active", true).order("address", { ascending: true }),
@@ -110,7 +111,7 @@ export async function mailboxesFor(profile: Profile) {
     .filter((box) => canOpen(box, profile, jobRole, memberOf))
     .map((box) => ({ ...box, unread: counts.get(box.id) ?? 0 }))
     .sort((a, b) => Number(b.owner_id === profile.id) - Number(a.owner_id === profile.id) || a.address.localeCompare(b.address));
-}
+});
 
 export async function mailboxFor(profile: Profile, mailboxId: string) {
   return (await mailboxesFor(profile)).find((box) => box.id === mailboxId) ?? null;
@@ -173,10 +174,26 @@ export type SendInput = {
   senderName: string;
   to: string[];
   cc: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   inReplyTo?: MailMessage | null;
+  /** New files from the composer. */
+  files?: { filename: string; mimeType: string; bytes: Uint8Array }[];
+  /** Attachments already in R2 (forwarding a message). */
+  forwarded?: MailAttachment[];
 };
+
+/** Resend takes attachments as base64; the total is capped by the composer and the server action. */
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+function toBase64(bytes: Uint8Array) {
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
+  return btoa(binary);
+}
+
+const safeFilename = (name: string) => name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").slice(0, 120) || "attachment";
 
 /** Sends from the mailbox address through Resend and files a copy in Sent. */
 export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id: string } | { ok: false; message: string }> {
@@ -184,11 +201,21 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
   if (!key) return { ok: false, message: "Email sending is not set up (RESEND_API_KEY is missing)." };
   const to = input.to.filter(isEmail).slice(0, 20);
   const cc = input.cc.filter((address) => isEmail(address) && !to.includes(address)).slice(0, 20);
+  const bcc = (input.bcc ?? []).filter((address) => isEmail(address) && !to.includes(address) && !cc.includes(address)).slice(0, 20);
   if (to.length === 0) return { ok: false, message: "Add at least one valid recipient." };
+
+  // Attachments: new uploads plus (when forwarding) the original's files from R2.
+  const outgoing: { filename: string; mimeType: string; bytes: Uint8Array; key?: string }[] = (input.files ?? []).map((file) => ({ ...file, filename: safeFilename(file.filename) }));
+  for (const file of input.forwarded ?? []) {
+    const object = await readAttachment(file.key);
+    if (object) outgoing.push({ filename: file.filename, mimeType: file.mimeType, bytes: new Uint8Array(await new Response(object.body).arrayBuffer()), key: file.key });
+  }
+  const totalBytes = outgoing.reduce((sum, file) => sum + file.bytes.length, 0);
+  if (totalBytes > MAX_ATTACHMENT_BYTES) return { ok: false, message: "Attachments are over 5 MB in total. Share a Drive link for big files instead." };
 
   // Outreach mailboxes never write to anyone on the do-not-contact list.
   if (input.mailbox.outreach) {
-    const blocked = await suppressedAmong([...to, ...cc]);
+    const blocked = await suppressedAmong([...to, ...cc, ...bcc]);
     if (blocked.size > 0) {
       return { ok: false, message: `${[...blocked].join(", ")} asked not to be contacted (do-not-contact list). Remove them from the recipients.` };
     }
@@ -215,6 +242,8 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       from: `${fromName.replace(/[<>"]/g, "")} <${input.mailbox.address}>`,
       to,
       ...(cc.length ? { cc } : {}),
+      ...(bcc.length ? { bcc } : {}),
+      ...(outgoing.length ? { attachments: outgoing.map((file) => ({ filename: file.filename, content: toBase64(file.bytes), content_type: file.mimeType })) } : {}),
       reply_to: input.mailbox.address,
       subject: input.subject.slice(0, 250) || "(no subject)",
       text: body,
@@ -238,6 +267,16 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
   const resendId = ((await response.json().catch(() => ({}))) as { id?: string }).id ?? null;
 
   const id = crypto.randomUUID();
+  // Keep a copy of what was attached, so Sent shows it and it can be forwarded later.
+  const stored: MailAttachment[] = [];
+  for (const [index, file] of outgoing.entries()) {
+    let key = file.key;
+    if (!key) {
+      key = `mail/${input.mailbox.id}/${id}/${index}-${file.filename}`;
+      await getMediaBucket().put(key, file.bytes.buffer.slice(file.bytes.byteOffset, file.bytes.byteOffset + file.bytes.byteLength) as ArrayBuffer, { httpMetadata: { contentType: file.mimeType || "application/octet-stream" } });
+    }
+    stored.push({ filename: file.filename, mimeType: file.mimeType || "application/octet-stream", size: file.bytes.length, key });
+  }
   await createAdminClient()
     .from("mail_messages")
     .insert({
@@ -248,9 +287,10 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       from_address: input.mailbox.address,
       from_name: fromName,
       to_addresses: to,
-      cc_addresses: cc,
+      cc_addresses: bcc.length ? [...cc, ...bcc.map((address) => `bcc:${address}`)] : cc,
       subject: input.subject.slice(0, 250) || "(no subject)",
       text_body: body,
+      attachments: stored,
       snippet: body.replace(/\s+/g, " ").slice(0, 180),
       message_id: resendId ? `<${resendId}@resend.dev>` : null,
       in_reply_to: input.inReplyTo?.message_id ?? null,

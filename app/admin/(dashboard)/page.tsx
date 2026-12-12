@@ -5,6 +5,7 @@ import { requireConsoleAccess, hasRole } from "@/lib/auth";
 import { RECEIVABLE_STATUSES, formatMoney, todayIso } from "@/lib/admin/billing";
 import { LEAD_STATUS_LABELS, OPEN_STATUSES } from "@/lib/crm";
 import PageHeader from "@/components/admin/page-header";
+import QuickActions from "@/components/layout/quick-actions";
 
 type Metric = { label: string; value: string | number; detail: string; href: string; tone?: string };
 type Row = { key: string; title: ReactNode; meta?: ReactNode; aside?: ReactNode; href: string; tone?: string };
@@ -78,7 +79,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
   const { profile, permissions } = await requireConsoleAccess();
   const has = (permission: (typeof permissions)[number]) => permissions.includes(permission);
   const isManager = hasRole(profile, "junior_partner");
-  const isAdmin = hasRole(profile, "admin");
   const today = todayIso();
   const monthStart = `${today.slice(0, 7)}-01`;
   const db = createClient();
@@ -453,14 +453,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
     );
   }
 
-  const actions = [
-    has("letters") && { href: "/admin/letters/new", label: "Write a letter" },
-    isManager && { href: "/admin/documents/new", label: "New HR document" },
-    isManager && { href: "/admin/tasks", label: "Assign a task" },
-    has("crm") && { href: "/admin/crm/today", label: "Start calling" },
-    has("billing.manage") && { href: "/admin/billing/new?type=quote", label: "New quote" },
-    isAdmin && { href: "/admin/access", label: "Access & permissions" },
-  ].filter(Boolean) as { href: string; label: string }[];
 
   return (
     <div>
@@ -476,21 +468,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
         </p>
       )}
 
-      {actions.length > 0 && active === "overview" && (
-        <nav aria-label="Quick actions" className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
-          {actions.map((action, index) => (
-            <Link
-              key={action.href}
-              href={action.href}
-              className={`shrink-0 rounded-card px-4 py-2.5 text-sm font-medium ${
-                index === 0 ? "bg-brand-700 text-text-inverse hover:bg-ink-900" : "border border-border bg-surface text-ink-900 hover:bg-canvas-warm"
-              }`}
-            >
-              {action.label}
-            </Link>
-          ))}
-        </nav>
-      )}
+      {active === "overview" && <QuickActions access={{ role: profile.role, permissions, console: true }} />}
 
       {visible.length > 1 && (
         <nav aria-label="Dashboard sections" className="-mx-4 mb-6 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0">

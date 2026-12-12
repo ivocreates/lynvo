@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ListChecks, PhoneCall, Sparkles, Users, Wallet } from "lucide-react";
 import { getPermissions, hasRole, requireTeamMember } from "@/lib/auth";
 import { createClient } from "@/lib/db/server";
+import QuickActions from "@/components/layout/quick-actions";
 import { getWorkspace, autoGoalValues } from "@/lib/workspace";
 import { getCalendarItems, isoToIst, istToIso } from "@/lib/calendar";
 import { formatMoney } from "@/lib/admin/billing";
@@ -104,6 +105,10 @@ export default async function StaffHomePage() {
         {open.length} open task{open.length === 1 ? "" : "s"}
         {overdue.length ? <span className="text-error"> · {overdue.length} overdue</span> : ""}
       </p>
+
+      <div className="mt-5">
+        <QuickActions access={{ role: profile.role, permissions, console: hasRole(profile, "editor") || permissions.some((permission) => permission !== "billing.draft") }} />
+      </div>
 
       {/* Role-specific top section */}
       {workspace === "marketing" && sales ? (
