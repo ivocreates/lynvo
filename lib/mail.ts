@@ -260,7 +260,7 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       ok: false,
       message:
         response.status === 403 || response.status === 422
-          ? `Resend refused to send from ${input.mailbox.address}. Verify ${domain} in Resend (see docs/MAILBOXES.md).`
+          ? `Resend refused to send from ${input.mailbox.address}. Verify ${domain} in Resend (see docs/app/MAILBOXES.md).`
           : "The email could not be sent. Try again in a minute.",
     };
   }

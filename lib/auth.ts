@@ -129,6 +129,18 @@ export async function requirePermission(permission: Permission): Promise<Profile
   return profile;
 }
 
+/** Team member who holds at least one of `permissions` (e.g. a page shared by two modules). */
+export async function requireAnyPermission(permissions: Permission[]): Promise<Profile> {
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/login?as=team");
+  if (profile.role === "client") redirect("/client");
+  const held = await getPermissions(profile);
+  if (!permissions.some((permission) => held.includes(permission))) {
+    redirect(held.length > 0 || ROLE_RANK[profile.role] >= ROLE_RANK.editor ? "/admin?denied=1" : "/staff");
+  }
+  return profile;
+}
+
 /** Anyone allowed into the /admin console: CMS tier, or a team member with any module permission. */
 export async function requireConsoleAccess(): Promise<{ profile: Profile; permissions: Permission[] }> {
   const profile = await getCurrentProfile();

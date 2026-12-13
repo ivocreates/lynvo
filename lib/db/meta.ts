@@ -551,7 +551,7 @@ export const TABLES: Record<string, TableMeta> = {
       "estimated_value": "num",
       "currency": "text",
       "owner_id": "text",
-      "next_follow_up": "text",
+      "signals": "json", "email_status": "text", "researched_at": "text", "next_follow_up": "text",
       "last_contacted_at": "text",
       "lost_reason": "text",
       "notes": "text",
@@ -1339,7 +1339,7 @@ export const TABLES: Record<string, TableMeta> = {
     },
     // migrations/0011_growth_tools.sql
     "wa_contacts": {
-      "columns": { "id": "text", "phone": "text", "name": "text", "lead_id": "text", "last_inbound_at": "text", "last_message_at": "text", "last_snippet": "text", "unread": "int", "bot_paused": "bool", "opted_out": "bool", "assigned_to": "text", "created_at": "text", "updated_at": "text" },
+      "columns": { "id": "text", "phone": "text", "name": "text", "lead_id": "text", "last_inbound_at": "text", "last_message_at": "text", "last_snippet": "text", "unread": "int", "bot_paused": "bool", "opted_out": "bool", "assigned_to": "text", "tags": "json", "note": "text", "status": "text", "created_at": "text", "updated_at": "text" },
       "relations": { "lead_id": "crm_leads", "assigned_to": "profiles" },
       "pk": ["id"]
     },
@@ -1356,6 +1356,47 @@ export const TABLES: Record<string, TableMeta> = {
     "voice_sessions": {
       "columns": { "id": "text", "provider": "text", "call_id": "text", "from_number": "text", "to_number": "text", "transcript": "json", "menu_choice": "text", "voicemail_url": "text", "summary": "text", "lead_id": "text", "created_at": "text", "updated_at": "text" },
       "relations": { "lead_id": "crm_leads" },
+      "pk": ["id"]
+    },
+    // migrations/0012_access_connections_lists_drive.sql
+    "integration_secrets": {
+      "columns": { "name": "text", "value": "text", "iv": "text", "hint": "text", "updated_by": "text", "updated_at": "text" },
+      "relations": { "updated_by": "profiles" },
+      "pk": ["name"]
+    },
+    "wa_quick_replies": {
+      "columns": { "id": "text", "shortcut": "text", "title": "text", "body": "text", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "created_by": "profiles" },
+      "pk": ["id"]
+    },
+    "wa_broadcasts": {
+      "columns": { "id": "text", "name": "text", "template_name": "text", "template_language": "text", "params": "json", "audience": "json", "status": "text", "total": "int", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "created_by": "profiles" },
+      "pk": ["id"]
+    },
+    "wa_broadcast_recipients": {
+      "columns": { "id": "text", "broadcast_id": "text", "phone": "text", "name": "text", "params": "json", "status": "text", "wa_message_id": "text", "error": "text", "updated_at": "text" },
+      "relations": { "broadcast_id": "wa_broadcasts" },
+      "pk": ["id"]
+    },
+    "call_lists": {
+      "columns": { "id": "text", "name": "text", "source_file": "text", "columns": "json", "assigned_to": "text", "archived": "bool", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "assigned_to": "profiles", "created_by": "profiles" },
+      "pk": ["id"]
+    },
+    "call_list_rows": {
+      "columns": { "id": "text", "list_id": "text", "position": "int", "data": "json", "name": "text", "company": "text", "phone": "text", "email": "text", "city": "text", "status": "text", "note": "text", "follow_up_on": "text", "lead_id": "text", "updated_by": "text", "updated_at": "text" },
+      "relations": { "list_id": "call_lists", "lead_id": "crm_leads", "updated_by": "profiles" },
+      "pk": ["id"]
+    },
+    "email_sequences": {
+      "columns": { "id": "text", "name": "text", "mailbox_id": "text", "steps": "json", "daily_limit": "int", "window_start": "int", "window_end": "int", "weekdays_only": "bool", "active": "bool", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "mailbox_id": "mailboxes", "created_by": "profiles" },
+      "pk": ["id"]
+    },
+    "sequence_enrollments": {
+      "columns": { "id": "text", "sequence_id": "text", "lead_id": "text", "email": "text", "step": "int", "next_send_at": "text", "status": "text", "last_sent_at": "text", "error": "text", "enrolled_by": "text", "created_at": "text", "updated_at": "text" },
+      "relations": { "sequence_id": "email_sequences", "lead_id": "crm_leads", "enrolled_by": "profiles" },
       "pk": ["id"]
     }
 };

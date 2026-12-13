@@ -57,6 +57,8 @@ export default async function LeadPage({
 }) {
   const profile = await requirePermission("crm");
   const canQuote = await can(profile, "billing.manage");
+  const canWhatsApp = await can(profile, "whatsapp");
+  const [callReady, whatsappReady] = await Promise.all([isConnected("click_to_call"), isConnected("whatsapp")]);
   const isAdmin = hasRole(profile, "admin");
   // Outreach goes from sales@ / hello@ first, then the rest (your own address included).
   const outreachRank = (address: string) => {
@@ -103,7 +105,7 @@ export default async function LeadPage({
     meeting: "Pick a date and time for the meeting.",
     email: "Add a subject, a message and the lead's email first.",
     send: "The email could not be sent. Check the email settings and try again.",
-    mailbox: "Could not send from that mailbox. Its domain may not be verified in Resend yet (see docs/MAILBOXES.md).",
+    mailbox: "Could not send from that mailbox. Its domain may not be verified in Resend yet (see docs/app/MAILBOXES.md).",
     optout: "This lead asked not to be contacted (they are on the do-not-contact list), so nothing was sent.",
   };
   const meeting = lead.meeting_at ? isoToIst(lead.meeting_at) : null;
@@ -162,13 +164,13 @@ export default async function LeadPage({
               Call {lead.phone}
             </a>
           )}
-          {lead.phone && isConnected("click_to_call") && <ClickToCall leadId={lead.id} />}
+          {lead.phone && callReady && <ClickToCall leadId={lead.id} />}
           {wa && (
             <a href={wa} target="_blank" rel="noreferrer" className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
               WhatsApp
             </a>
           )}
-          {lead.phone && isConnected("whatsapp") && (
+          {lead.phone && canWhatsApp && whatsappReady && (
             <form action={openChatForLead.bind(null, lead.id)}>
               <button type="submit" className="rounded-card border border-border px-4 py-2 text-sm font-medium text-ink-900 hover:bg-canvas-warm">
                 Business WhatsApp inbox

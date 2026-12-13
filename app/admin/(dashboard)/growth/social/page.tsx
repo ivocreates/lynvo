@@ -37,14 +37,14 @@ const time = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-IN"
 export default async function SocialPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login?as=team");
-  if (!((await can(profile, "website")) || (await can(profile, "crm")))) redirect("/admin?denied=1");
+  if (!(await can(profile, "social"))) redirect("/admin?denied=1");
 
   const config = await getGrowthConfig();
   const { data } = await createAdminClient().from("social_posts").select("*").order("created_at", { ascending: false }).limit(60);
   const posts = (data ?? []) as Post[];
   const upcoming = posts.filter((post) => post.status === "scheduled").sort((a, b) => String(a.scheduled_at).localeCompare(String(b.scheduled_at)));
   const others = posts.filter((post) => post.status !== "scheduled");
-  const channels = CHANNELS.map((channel) => ({ ...channel, connected: isConnected(channel.key) }));
+  const channels = await Promise.all(CHANNELS.map(async (channel) => ({ ...channel, connected: await isConnected(channel.key) })));
 
   return (
     <div className="mx-auto max-w-5xl">

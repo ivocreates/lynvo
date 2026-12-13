@@ -18,6 +18,9 @@ import {
   MessageCircle,
   MapPinned,
   Clapperboard,
+  FileSpreadsheet,
+  MailPlus,
+  HardDrive,
 } from "lucide-react";
 import { ROLE_RANK, type Role } from "@/lib/roles";
 import type { Permission } from "@/lib/permissions";
@@ -41,9 +44,12 @@ export const STAFF_NAV: StaffNavItem[] = [
   { key: "assistant", href: "/admin/crm/assistant", label: "AI assistant", icon: Sparkles, permission: "crm" },
   { key: "pipeline", href: "/admin/crm", label: "Leads pipeline", icon: KanbanSquare, permission: "crm" },
   { key: "deals", href: "/admin/crm/deals", label: "Deals & referrals", icon: Handshake, permission: "crm" },
-  { key: "whatsapp", href: "/admin/growth/whatsapp", label: "WhatsApp", icon: MessageCircle, permission: "crm" },
-  { key: "finder", href: "/admin/growth/finder", label: "Lead finder", icon: MapPinned, permission: "crm" },
-  { key: "social", href: "/admin/growth/social", label: "Social studio", icon: Clapperboard, permission: "crm" },
+  { key: "whatsapp", href: "/admin/growth/whatsapp", label: "WhatsApp", icon: MessageCircle, permission: "whatsapp" },
+  { key: "lists", href: "/admin/growth/lists", label: "Call lists", icon: FileSpreadsheet, permission: "call_lists" },
+  { key: "finder", href: "/admin/growth/finder", label: "Lead finder", icon: MapPinned, permission: "prospecting" },
+  { key: "prospects", href: "/admin/growth/prospects", label: "Prospects & sequences", icon: MailPlus, permission: "prospecting" },
+  { key: "social", href: "/admin/growth/social", label: "Social studio", icon: Clapperboard, permission: "social" },
+  { key: "drive", href: "/admin/drive", label: "Company Drive", icon: HardDrive, permission: "drive" },
   { key: "team", href: "/staff/team", label: "Team board", icon: Users, minRole: "junior_partner" },
   { key: "pay", href: "/staff/pay", label: "My pay", icon: Wallet },
   { key: "quotes", href: "/staff/quotes", label: "My quotes", icon: ReceiptText, permission: "billing.draft" },
@@ -56,7 +62,7 @@ export const STAFF_NAV: StaffNavItem[] = [
 
 /** What comes first for each kind of job. Anything not listed keeps its default order after these. */
 const WORKSPACE_ORDER: Record<Workspace, string[]> = {
-  marketing: ["home", "calls", "whatsapp", "mail", "pipeline", "finder", "social", "assistant", "deals", "calendar", "week", "pay"],
+  marketing: ["home", "calls", "lists", "whatsapp", "mail", "pipeline", "finder", "prospects", "social", "assistant", "deals", "drive", "calendar", "week", "pay"],
   design: ["home", "week", "calendar", "documents", "pay"],
   development: ["home", "week", "calendar", "documents", "pay"],
   operations: ["home", "team", "calendar", "week", "pay"],

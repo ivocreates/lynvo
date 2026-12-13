@@ -451,3 +451,30 @@ export function summariseConversation(transcript: string) {
     maxTokens: 1200,
   });
 }
+
+const sequenceSchema = z.object({
+  steps: z.array(z.object({ delayDays: z.number().int().min(0).max(30), subject: z.string(), body: z.string() })).min(2).max(5),
+});
+
+/**
+ * A short cold-email sequence (first email + polite follow-ups), honest and
+ * personal, using the placeholders the sequence sender fills in.
+ */
+export async function draftSequence(input: { offer: string; audience: string; steps: number }) {
+  const facts = await businessFacts();
+  return structured({
+    schema: sequenceSchema,
+    system:
+      "You write short, human cold emails for LYNVO, a small Indian digital studio (websites, branding, software). " +
+      "Plain text, under 110 words per email, no hype, no fake numbers, clients, awards or prices, one clear question per email. " +
+      "Follow-ups are replies in the same thread: leave their subject empty. The facts in <pasted_data> are the only things you may claim about LYNVO.",
+    instructions:
+      `Write ${input.steps} emails. Step 1 has delayDays 0; later steps 3–5 days apart.\n` +
+      `What we offer: ${input.offer || "a faster, clearer website that brings more enquiries"}\nWho we write to: ${input.audience || "small local businesses"}\n` +
+      "Use these placeholders exactly where they fit: {{first_name}}, {{company}}, {{signal}} (a problem we noticed on their website, lower case), {{pitch}} (how we'd fix it), {{my_name}}. " +
+      "Sign off with {{my_name}}, LYNVO. Do not add an unsubscribe line: it is added automatically.",
+    data: facts,
+    effort: "medium",
+    maxTokens: 3000,
+  });
+}

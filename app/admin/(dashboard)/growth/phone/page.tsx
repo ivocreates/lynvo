@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requirePermission } from "@/lib/auth";
+import { requireAnyPermission } from "@/lib/auth";
 import { createClient } from "@/lib/db/server";
 import { getAppUrl } from "@/lib/env";
 import { getGrowthConfig, isConnected } from "@/lib/growth/config";
@@ -13,9 +13,9 @@ type Session = { id: string; from_number: string | null; transcript: { role: str
 const ACTIONS: Record<string, string> = { ai: "AI receptionist", forward: "Ring the team", voicemail: "Voicemail", message: "Play a message" };
 
 export default async function PhonePage() {
-  await requirePermission("crm");
+  await requireAnyPermission(["phone", "crm"]);
   const config = await getGrowthConfig();
-  const ready = isConnected("voice");
+  const ready = await isConnected("voice");
   const { data } = await createClient().from("voice_sessions").select("*").order("created_at", { ascending: false }).limit(40);
   const sessions = (data ?? []) as Session[];
   const base = `${getAppUrl()}/api/voice`;

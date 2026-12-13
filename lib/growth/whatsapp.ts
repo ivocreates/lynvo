@@ -8,7 +8,7 @@ import { GRAPH, getGrowthConfig, last10, safeEqual, toE164Digits, whatsappEnv } 
  * WhatsApp Business Platform (Meta Cloud API), direct: no BSP fees.
  * Pricing (per message since July 2025): replies inside the 24-hour customer
  * service window are free; template messages outside it are charged by Meta.
- * Docs: docs/GROWTH-TOOLS.md → WhatsApp.
+ * Docs: docs/app/GROWTH-TOOLS.md → WhatsApp.
  */
 
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -22,7 +22,7 @@ export const windowOpen = (lastInboundAt: string | null | undefined) => Boolean(
 
 /** X-Hub-Signature-256: HMAC-SHA256 of the raw body with the app secret. */
 export async function validSignature(rawBody: string, header: string | null) {
-  const { appSecret } = whatsappEnv();
+  const { appSecret } = await whatsappEnv();
   if (!appSecret || !header?.startsWith("sha256=")) return false;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(appSecret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(rawBody));
@@ -35,7 +35,7 @@ export async function validSignature(rawBody: string, header: string | null) {
 type SendResult = { ok: true; id: string } | { ok: false; error: string };
 
 async function send(payload: Record<string, unknown>): Promise<SendResult> {
-  const { token, phoneNumberId } = whatsappEnv();
+  const { token, phoneNumberId } = await whatsappEnv();
   if (!token || !phoneNumberId) return { ok: false, error: "WhatsApp isn't connected yet." };
   try {
     const response = await fetch(`${GRAPH}/${phoneNumberId}/messages`, {
@@ -222,7 +222,7 @@ async function handleMessage(message: WaMessage, profileName: string | null) {
   const { data: current } = await db.from("wa_contacts").select("unread").eq("id", contact.id).single();
   await db
     .from("wa_contacts")
-    .update({ last_inbound_at: now, last_message_at: now, last_snippet: text.slice(0, 160), unread: Number((current as { unread: number } | null)?.unread ?? 0) + 1, updated_at: now })
+    .update({ last_inbound_at: now, last_message_at: now, last_snippet: text.slice(0, 160), unread: Number((current as { unread: number } | null)?.unread ?? 0) + 1, status: "open", updated_at: now })
     .eq("id", contact.id);
   await markRead(message.id);
   const live = { ...contact, last_inbound_at: now };
@@ -310,6 +310,8 @@ export async function processWebhook(payload: unknown) {
           .from("wa_messages")
           .update({ status: status.status, ...(status.errors?.length ? { error: (status.errors[0].message || status.errors[0].title || "").slice(0, 500) } : {}) })
           .eq("wa_message_id", status.id);
+        const { recordBroadcastStatus } = await import("./broadcasts");
+        await recordBroadcastStatus(status.id, status.status, status.errors?.[0]?.message || status.errors?.[0]?.title);
       }
     }
   }

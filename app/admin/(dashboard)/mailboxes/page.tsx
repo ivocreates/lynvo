@@ -184,7 +184,7 @@ export default async function MailboxesPage({ searchParams }: { searchParams: { 
       />
       <p className="mb-6 rounded-card border border-border bg-surface px-4 py-3 text-sm text-text-primary/80">
         Incoming mail needs Cloudflare Email Routing pointed at this app, and sending needs both domains verified in Resend. Step-by-step:{" "}
-        <code>docs/MAILBOXES.md</code>. Personal mailboxes are private to their owner (and anyone you add); shared mailboxes are open to the roles you tick.{" "}
+        <code>docs/app/MAILBOXES.md</code>. Personal mailboxes are private to their owner (and anyone you add); shared mailboxes are open to the roles you tick.{" "}
         <Link href="/staff/mail" className="text-brand-700 underline">
           Open Mail
         </Link>

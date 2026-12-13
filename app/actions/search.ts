@@ -7,8 +7,8 @@ import { mailboxesFor } from "@/lib/mail";
 export type SearchHit = { kind: "Lead" | "Client" | "Quote / invoice" | "Mail" | "WhatsApp"; title: string; detail: string; href: string };
 
 /**
- * Ctrl+K search across the records a person may open: leads and WhatsApp
- * chats (crm), clients (clients.manage), quotes and invoices
+ * Ctrl+K search across the records a person may open: leads (crm), WhatsApp
+ * chats (whatsapp), clients (clients.manage), quotes and invoices
  * (billing.manage), and mail in their own mailboxes. Each query is gated
  * on the same permission as the page it links to.
  */
@@ -40,6 +40,9 @@ export async function globalSearch(raw: string): Promise<SearchHit[]> {
           }))
         )
     );
+  }
+
+  if (permissions.includes("whatsapp")) {
     tasks.push(
       db
         .from("wa_contacts")

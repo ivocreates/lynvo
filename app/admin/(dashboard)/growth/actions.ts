@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { can, getCurrentProfile, recordAudit, requireAdmin, requirePermission, type Profile } from "@/lib/auth";
+import { can, getCurrentProfile, recordAudit, requireAdmin, requireAnyPermission, requirePermission, type Profile } from "@/lib/auth";
 import { createAdminClient, createClient } from "@/lib/db/server";
 import { AiUnavailable, draftSocialPost, suggestContentIdeas, type SocialDraft } from "@/lib/ai";
 import { generateImage, speak } from "@/lib/growth/ai-media";
@@ -17,11 +17,11 @@ import { LEAD_INTERESTS } from "@/lib/crm";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const AI_HOURLY_LIMIT = 60;
 
-/** Social tools: anyone with website or marketing & sales access. */
+/** Social studio: the "Social media" module. */
 async function requireMarketing(): Promise<Profile> {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login?as=team");
-  if ((await can(profile, "website")) || (await can(profile, "crm"))) return profile;
+  if (await can(profile, "social")) return profile;
   redirect("/admin?denied=1");
 }
 
@@ -45,7 +45,7 @@ export type FinderResult = {
 };
 
 export async function findBusinesses(_prev: FinderResult, formData: FormData): Promise<FinderResult> {
-  await requirePermission("crm");
+  await requirePermission("prospecting");
   const area = String(formData.get("area") ?? "").trim().slice(0, 120);
   const category = String(formData.get("category") ?? "");
   const keyword = String(formData.get("keyword") ?? "").trim();
@@ -78,7 +78,7 @@ export async function findBusinesses(_prev: FinderResult, formData: FormData): P
 }
 
 export async function checkWebsites(websites: string[]): Promise<Record<string, SiteAudit>> {
-  await requirePermission("crm");
+  await requirePermission("prospecting");
   const unique = [...new Set(websites.map((site) => site.trim()))].slice(0, 8);
   const audits = await Promise.all(unique.map(async (site) => [site, await auditWebsite(site).catch(() => null)] as const));
   return Object.fromEntries(audits.filter(([, audit]) => audit)) as Record<string, SiteAudit>;
@@ -101,7 +101,7 @@ const foundLead = z.object({
 });
 
 export async function saveFoundLeads(payload: string, options: { site: "studio" | "tech" }) {
-  const actor = await requirePermission("crm");
+  const actor = await requirePermission("prospecting");
   let rows: z.infer<typeof foundLead>[];
   try {
     rows = z.array(foundLead).max(150).parse(JSON.parse(payload));
@@ -161,7 +161,7 @@ async function chat(contactId: string) {
 }
 
 export async function sendWhatsApp(contactId: string, text: string) {
-  const actor = await requirePermission("crm");
+  const actor = await requirePermission("whatsapp");
   const contact = await chat(contactId);
   const body = text.trim().slice(0, 4000);
   if (!contact || !body) return { ok: false, message: "Write a message first." };
@@ -175,7 +175,7 @@ export async function sendWhatsApp(contactId: string, text: string) {
 }
 
 export async function sendWhatsAppTemplate(contactId: string, name: string, language: string, params: string[]) {
-  const actor = await requirePermission("crm");
+  const actor = await requirePermission("whatsapp");
   const contact = await chat(contactId);
   if (!contact) return { ok: false, message: "Chat not found." };
   if (contact.opted_out) return { ok: false, message: "This person sent STOP." };
@@ -187,7 +187,7 @@ export async function sendWhatsAppTemplate(contactId: string, name: string, lang
 
 /** Opens (or creates) the WhatsApp chat for a CRM lead. */
 export async function openChatForLead(leadId: string) {
-  await requirePermission("crm");
+  await requirePermission("whatsapp");
   if (!UUID.test(leadId)) return;
   const { data: lead } = await createClient().from("crm_leads").select("id, phone, contact_name, company").eq("id", leadId).maybeSingle();
   if (!lead?.phone) redirect(`/admin/crm/leads/${leadId}`);
@@ -197,7 +197,7 @@ export async function openChatForLead(leadId: string) {
 }
 
 export async function setChatBot(contactId: string, paused: boolean) {
-  await requirePermission("crm");
+  await requirePermission("whatsapp");
   const contact = await chat(contactId);
   if (!contact) return;
   await createAdminClient().from("wa_contacts").update({ bot_paused: paused }).eq("id", contact.id);
@@ -205,13 +205,13 @@ export async function setChatBot(contactId: string, paused: boolean) {
 }
 
 export async function markChatRead(contactId: string) {
-  await requirePermission("crm");
+  await requirePermission("whatsapp");
   const contact = await chat(contactId);
   if (contact) await createAdminClient().from("wa_contacts").update({ unread: 0 }).eq("id", contact.id);
 }
 
 export async function summariseChatToLead(contactId: string) {
-  const actor = await requirePermission("crm");
+  const actor = await requirePermission("whatsapp");
   const contact = await chat(contactId);
   if (!contact?.lead_id) return { ok: false, message: "Link this chat to a lead first (it happens automatically when they tell us about their business)." };
   try {
@@ -364,7 +364,7 @@ export async function deletePost(id: string) {
 // ================================================================ phone
 
 export async function callLead(leadId: string) {
-  const actor = await requirePermission("crm");
+  const actor = await requireAnyPermission(["phone", "crm"]);
   if (!UUID.test(leadId)) return { ok: false, message: "Lead not found." };
   const { data: lead } = await createClient().from("crm_leads").select("company, phone").eq("id", leadId).maybeSingle();
   if (!lead?.phone) return { ok: false, message: "This lead has no phone number." };

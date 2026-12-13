@@ -4,6 +4,7 @@ import { ROLE_LABELS, type Role } from "@/lib/roles";
 import {
   CONFIGURABLE_ROLES,
   PERMISSIONS,
+  PERMISSION_GROUPS,
   holdsAllPermissions,
   isPermission,
   resolvePermissions,
@@ -85,7 +86,13 @@ export default async function AccessPage({ searchParams }: { searchParams: { sav
               </tr>
             </thead>
             <tbody>
-              {PERMISSIONS.map((permission) => (
+              {PERMISSION_GROUPS.flatMap((group) => [
+                <tr key={`group-${group}`} className="border-b border-border bg-canvas-warm">
+                  <th colSpan={CONFIGURABLE_ROLES.length + 1} className="px-2 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-text-primary/60">
+                    {group}
+                  </th>
+                </tr>,
+                ...PERMISSIONS.filter((permission) => permission.group === group).map((permission) => (
                 <tr key={permission.key} className="border-b border-border last:border-0">
                   <td className="py-3 pr-4">
                     <p className="font-medium text-ink-900">{permission.label}</p>
@@ -103,7 +110,8 @@ export default async function AccessPage({ searchParams }: { searchParams: { sav
                     </td>
                   ))}
                 </tr>
-              ))}
+                )),
+              ])}
             </tbody>
           </table>
           <div className="mt-4">
@@ -115,7 +123,9 @@ export default async function AccessPage({ searchParams }: { searchParams: { sav
       <section>
         <h2 className="font-display text-lg font-semibold text-ink-900">By person</h2>
         <p className="mt-1 text-sm text-text-primary/70">
-          E.g. give your marketing hire (Employee role) Marketing &amp; sales and Draft quotes without making them an editor.
+          Give one person exactly what they look after, whatever their role. Example: to have Pascoal handle only social media, open Pascoal&apos;s row below, set{" "}
+          <strong>Social media</strong> to <em>Allow</em> and everything else to <em>Deny</em> (or leave it on the role default where the role has nothing ticked
+          above), then save. Pascoal then sees only the Social studio in the menu.
         </p>
         <div className="mt-4 space-y-3">
           {people.map((person) => {
@@ -152,13 +162,17 @@ export default async function AccessPage({ searchParams }: { searchParams: { sav
                     {ROLE_LABELS[person.role]}s hold every permission. Change their role on the People page to restrict them.
                   </p>
                 ) : (
-                  <form action={savePersonPermissions} className="grid gap-3 border-t border-border p-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <form action={savePersonPermissions} className="space-y-5 border-t border-border p-4">
                     <input type="hidden" name="user_id" value={person.id} />
-                    {PERMISSIONS.map((permission) => {
+                    {PERMISSION_GROUPS.map((group) => (
+                    <fieldset key={group}>
+                      <legend className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-text-primary/60">{group}</legend>
+                      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {PERMISSIONS.filter((permission) => permission.group === group).map((permission) => {
                       const override = overrides.find((entry) => entry.permission === permission.key);
                       const fromRole = (roleGrants.get(person.role) ?? []).includes(permission.key);
                       return (
-                        <label key={permission.key} className="flex items-center justify-between gap-3 text-sm">
+                        <label key={permission.key} className="flex items-center justify-between gap-3 text-sm" title={permission.description}>
                           <span className="text-ink-900">{permission.label}</span>
                           <select
                             name={permission.key}
@@ -172,7 +186,10 @@ export default async function AccessPage({ searchParams }: { searchParams: { sav
                         </label>
                       );
                     })}
-                    <div className="sm:col-span-2 lg:col-span-3">
+                      </div>
+                    </fieldset>
+                    ))}
+                    <div>
                       <SubmitButton>Save access for {person.display_name ?? person.email}</SubmitButton>
                     </div>
                   </form>

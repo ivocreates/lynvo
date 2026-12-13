@@ -32,6 +32,7 @@ export const LEAD_SOURCES = [
   { value: "ai_import", label: "AI import" },
   { value: "lead_finder", label: "Lead finder (maps)" },
   { value: "ivr", label: "Phone / IVR" },
+  { value: "call_list", label: "Call list (Excel)" },
   { value: "walk_in", label: "Walk-in / visit" },
   { value: "event", label: "Event / networking" },
   { value: "other", label: "Other" },

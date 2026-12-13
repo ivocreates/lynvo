@@ -9,7 +9,7 @@ export const metadata = { title: "Automation settings" };
 export default async function GrowthSettingsPage() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login?as=team");
-  if (!((await can(profile, "crm")) || (await can(profile, "website")))) redirect("/admin?denied=1");
+  if (!(await Promise.all((["social", "whatsapp", "prospecting", "phone", "call_lists", "crm", "website"] as const).map((key) => can(profile, key)))).some(Boolean)) redirect("/admin?denied=1");
   const config = await getGrowthConfig();
   return (
     <div className="mx-auto max-w-3xl">

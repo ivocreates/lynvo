@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CheckCircle2, CircleDashed, ExternalLink, MapPinned, MessageCircle, Clapperboard, PhoneCall } from "lucide-react";
-import { getCurrentProfile, can } from "@/lib/auth";
+import { CheckCircle2, CircleDashed, ExternalLink, FileSpreadsheet, MailPlus, MapPinned, MessageCircle, Clapperboard, PhoneCall } from "lucide-react";
+import { can, getCurrentProfile, hasRole } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/db/server";
 import { connections } from "@/lib/growth/config";
@@ -10,6 +10,8 @@ export const metadata = { title: "Growth & automation" };
 
 const TOOLS = [
   { href: "/admin/growth/finder", icon: MapPinned, title: "Lead finder", body: "Pick a city and a business type. Get names, phones and websites from the map, check each website for problems we can fix, and add the best ones to the call list." },
+  { href: "/admin/growth/prospects", icon: MailPlus, title: "Prospects & email sequences", body: "Research a lead's website for buying signals (no HTTPS, slow, no booking…), find the decision maker and a verified email, then send a short series of personal emails that stops when they reply." },
+  { href: "/admin/growth/lists", icon: FileSpreadsheet, title: "Call lists (Excel)", body: "Upload an Excel or CSV sheet, give it to someone, and they mark each row: no answer, interested, call back, not interested. Good ones become CRM leads in one click." },
   { href: "/admin/growth/whatsapp", icon: MessageCircle, title: "WhatsApp inbox", body: "One shared WhatsApp Business number for the team. The AI answers questions 24/7 from our services and FAQs, creates the lead, and hands over to a person." },
   { href: "/admin/growth/social", icon: Clapperboard, title: "Social studio", body: "AI writes the post, makes the picture and a 15-second reel with voice-over, then publishes to Facebook, Instagram and Telegram, now or on a schedule." },
   { href: "/admin/growth/phone", icon: PhoneCall, title: "Phone & IVR", body: "“Press 1 for a new project…”: a phone menu, an AI receptionist that takes the enquiry, voicemail that's transcribed into the CRM, and click-to-call." },
@@ -60,7 +62,7 @@ const FREE_TOOLS: { group: string; items: { name: string; url: string; use: stri
 export default async function GrowthHub() {
   const profile = await getCurrentProfile();
   if (!profile) redirect("/login?as=team");
-  if (!((await can(profile, "crm")) || (await can(profile, "website")))) redirect("/admin?denied=1");
+  if (!(await Promise.all((["social", "whatsapp", "prospecting", "phone", "call_lists", "crm", "website"] as const).map((key) => can(profile, key)))).some(Boolean)) redirect("/admin?denied=1");
 
   const db = createAdminClient();
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
@@ -78,7 +80,7 @@ export default async function GrowthHub() {
     { label: "Posts published this week", value: published.count ?? 0, note: `${scheduled.count ?? 0} scheduled` },
     { label: "Calls handled by the IVR", value: calls.count ?? 0, note: "this week" },
   ];
-  const list = connections();
+  const list = await connections();
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -110,8 +112,17 @@ export default async function GrowthHub() {
 
       <h2 className="mt-10 font-display text-lg font-semibold text-ink-900">Connections</h2>
       <p className="mt-1 text-sm text-text-primary/70">
-        Each one needs a free account and a secret added in Cloudflare (Workers &amp; Pages → lynvo → Settings → Variables and Secrets). Step-by-step setup is in{" "}
-        <code className="rounded bg-canvas-warm px-1">docs/GROWTH-TOOLS.md</code>.
+        {hasRole(profile, "admin") ? (
+          <>
+            Set each one up in{" "}
+            <Link href="/admin/growth/connections" className="font-medium text-brand-700 underline">
+              Connections
+            </Link>
+            : step-by-step, with links, and keys pasted straight into LYNVO OS.
+          </>
+        ) : (
+          "An admin sets these up in Connections."
+        )}
       </p>
       <ul className="mt-3 divide-y divide-border rounded-card border border-border bg-surface">
         {list.map((entry) => (

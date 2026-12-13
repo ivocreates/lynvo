@@ -25,31 +25,10 @@ someone@gmail.com ──► hello@lynvo.studio
 - **Storage:** Workers Free includes 5 GB of D1 and 10 GB of R2. That's years of business email for a
   small team. Attachments over 15 MB are skipped; Email Routing limits a message to 25 MB.
 
-## Using Mail (the Gmail-style inbox)
+## Using Mail
 
-**Layout.** Compose, the folders (Inbox, Starred, Unread, Sent, Archive, Spam, Trash) and your mailboxes are on the left. On a phone they become two scrollable strips, with a floating Compose button. If you can open more than one mailbox, **All mailboxes** shows every inbox in one list, with a tag on each row saying which mailbox it came in to.
-
-**Conversations.** Replies are grouped into one row per conversation, newest first, 50 per page. Tick rows (or press `x`) to archive, delete, report spam, mark read/unread or star them in bulk. Every move shows an **Undo** for 8 seconds. When you hover a row you get quick actions. The list checks for new mail every minute, and the browser tab shows the unread count.
-
-**Reading.** Opening a conversation marks all of it read. Older messages are collapsed to one line; click one to expand it. **Reply**, **Reply all** and **Forward** open right below the conversation. A forward includes the original's attachments, and you can untick any you don't want to send.
-
-**Writing.** Compose opens as a window in the bottom right, which you can minimise or make full screen. It has From (when you have several mailboxes), To, Cc/Bcc, subject, message and attachments (up to 5 MB in total, or drag files onto the window). Your draft is saved in this browser as you type, and `Ctrl+Enter` sends. Any page can open it with a link: `/staff/mail?compose=1&to=…&subject=…&body=…`. The CRM lead **Email** button and the **Write an email** quick action use this link. Sent attachments are kept with the Sent copy.
-
-**Search operators** (search box at the top of the list):
-
-| Type | Finds |
-| --- | --- |
-| `from:priya` | sent by a name or address |
-| `to:acme.com` | sent to an address or domain |
-| `subject:invoice` | words in the subject |
-| `is:unread`, `is:starred` | status |
-| `has:attachment` | messages with files |
-| `in:archive` | another folder (inbox, sent, archive, spam, trash) |
-| plain words | subject, sender and message text |
-
-**Keyboard shortcuts** (press `?` in Mail to see them): `c` compose, `/` search, `j`/`k` next/previous, `o` or `Enter` open, `u` back to the list, `x` select, `e` archive, `#` delete, `!` spam, `s` star, `Shift+I`/`Shift+U` read/unread, `r` reply, `a` reply all, `f` forward. `Ctrl+K` searches the whole OS (pages, leads, clients, invoices, mail).
-
-Attachments are only ever served through the signed-in download route. The public `/media/` path refuses anything under `mail/`.
+The how-to for the team (layout, search operators, keyboard shortcuts) is in
+[team/MAIL.md](../team/MAIL.md).
 
 ## Who can open what
 
@@ -79,7 +58,7 @@ New team members don't get a personal mailbox automatically. Create one on the M
 
 ## One-time setup
 
-See `docs/TODO-IVO.md`, steps 2–4. In short:
+See [for-ivo/SETUP-CHECKLIST.md](../for-ivo/SETUP-CHECKLIST.md), step 2, and [for-ivo/MAIL-SETUP.md](../for-ivo/MAIL-SETUP.md). In short:
 
 1. Deploy (migration 0008, then the Worker).
 2. Cloudflare → each domain → **Email → Email Routing** → enable → **Routing rules → Catch-all →

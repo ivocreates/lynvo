@@ -42,7 +42,7 @@ export type SocialPost = {
 const absolute = (url: string | null) => (!url ? "" : /^https?:\/\//.test(url) ? url : `${getAppUrl()}${url.startsWith("/") ? "" : "/"}${url}`);
 
 async function graph(path: string, params: Record<string, string>, method: "GET" | "POST" = "POST") {
-  const { pageToken } = metaEnv();
+  const { pageToken } = await metaEnv();
   const body = new URLSearchParams({ ...params, access_token: pageToken });
   const url = method === "GET" ? `${GRAPH}/${path}?${body}` : `${GRAPH}/${path}`;
   const response = await fetch(url, method === "GET" ? {} : { method, body });
@@ -54,7 +54,7 @@ async function graph(path: string, params: Record<string, string>, method: "GET"
 const fullCaption = (post: SocialPost) => [post.caption.trim(), post.link_url && !post.caption.includes(post.link_url) ? post.link_url : ""].filter(Boolean).join("\n\n");
 
 async function toFacebook(post: SocialPost): Promise<ChannelResult> {
-  const { pageId, pageToken } = metaEnv();
+  const { pageId, pageToken } = await metaEnv();
   if (!pageId || !pageToken) return { ok: false, error: "Facebook isn't connected (META_PAGE_ID, META_PAGE_TOKEN)." };
   const message = fullCaption(post);
   let data: Record<string, any>;
@@ -76,7 +76,7 @@ async function instagramPermalink(mediaId: string) {
 
 /** Waits for a reel to finish processing (up to ~45s), then publishes it. */
 async function finishInstagram(containerId: string, waitMs = 45_000): Promise<ChannelResult> {
-  const { instagramId } = metaEnv();
+  const { instagramId } = await metaEnv();
   const deadline = Date.now() + waitMs;
   for (;;) {
     const status = await graph(containerId, { fields: "status_code,status" }, "GET");
@@ -91,7 +91,7 @@ async function finishInstagram(containerId: string, waitMs = 45_000): Promise<Ch
 }
 
 async function toInstagram(post: SocialPost): Promise<ChannelResult> {
-  const { instagramId, pageToken } = metaEnv();
+  const { instagramId, pageToken } = await metaEnv();
   if (!instagramId || !pageToken) return { ok: false, error: "Instagram isn't connected (INSTAGRAM_ACCOUNT_ID, META_PAGE_TOKEN)." };
   if (post.media_kind === "none" || !post.media_url) return { ok: false, error: "Instagram needs an image or a video." };
   const caption = fullCaption(post).slice(0, 2200);
@@ -115,7 +115,7 @@ async function toInstagram(post: SocialPost): Promise<ChannelResult> {
 }
 
 async function toTelegram(post: SocialPost): Promise<ChannelResult> {
-  const { token, channel } = telegramEnv();
+  const { token, channel } = await telegramEnv();
   if (!token || !channel) return { ok: false, error: "Telegram isn't connected (TELEGRAM_BOT_TOKEN, TELEGRAM_CHANNEL)." };
   const caption = fullCaption(post);
   const method = post.media_kind === "image" ? "sendPhoto" : post.media_kind === "video" ? "sendVideo" : "sendMessage";

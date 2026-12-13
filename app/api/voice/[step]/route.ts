@@ -1,6 +1,6 @@
 import { assistantReply } from "@/lib/ai";
 import { getGrowthConfig, safeEqual, voiceSecret, type GrowthConfig } from "@/lib/growth/config";
-import { appendTurns, closeSession, escapeXml, sessionFor, transcribeRecording, twiml, voiceUrl, type Turn } from "@/lib/growth/voice";
+import { appendTurns, closeSession, escapeXml, sessionFor, transcribeRecording, twiml, setVoiceKey, voiceUrl, type Turn } from "@/lib/growth/voice";
 import { createAdminClient } from "@/lib/db/server";
 
 /**
@@ -52,9 +52,10 @@ function fallback(config: GrowthConfig) {
 }
 
 async function handle(request: Request, step: string) {
-  const secret = voiceSecret();
+  const secret = await voiceSecret();
   const { url, body } = await params(request);
   if (secret.length < 16 || !safeEqual(url.searchParams.get("key") ?? "", secret)) return new Response("Forbidden", { status: 403 });
+  setVoiceKey(secret);
 
   const config = await getGrowthConfig();
   const callId = (body.CallSid || body.call_sid || body.CallUUID || "").slice(0, 120);

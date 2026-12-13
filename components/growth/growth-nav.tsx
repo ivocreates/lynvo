@@ -3,10 +3,13 @@ import Link from "next/link";
 const LINKS = [
   { key: "hub", href: "/admin/growth", label: "Overview" },
   { key: "finder", href: "/admin/growth/finder", label: "Lead finder" },
+  { key: "prospects", href: "/admin/growth/prospects", label: "Prospects & sequences" },
+  { key: "lists", href: "/admin/growth/lists", label: "Call lists" },
   { key: "whatsapp", href: "/admin/growth/whatsapp", label: "WhatsApp" },
   { key: "social", href: "/admin/growth/social", label: "Social studio" },
   { key: "phone", href: "/admin/growth/phone", label: "Phone & IVR" },
   { key: "settings", href: "/admin/growth/settings", label: "Automation settings" },
+  { key: "connections", href: "/admin/growth/connections", label: "Connections" },
 ] as const;
 
 export type GrowthTab = (typeof LINKS)[number]["key"];

@@ -1,5 +1,12 @@
 # Growth & automation tools: setup and use
 
+> **Setup has moved into the app.** Keys are pasted in **LYNVO OS → Growth & marketing → Connections**
+> (`/admin/growth/connections`, admins only), which has the step-by-step instructions and checks. The
+> owner's checklist is [for-ivo/SETUP-CHECKLIST.md](../for-ivo/SETUP-CHECKLIST.md); team how-tos are in
+> [team/](../team/). This file stays as the technical reference. Keys saved in Connections are stored
+> encrypted in D1 (`integration_secrets`, `lib/secrets.ts`) and take priority over Worker secrets of the
+> same name.
+
 LYNVO OS → **Growth & automation** (`/admin/growth`) adds five tools. All of them write into the CRM.
 
 | Tool | What it does | Cost |
@@ -210,7 +217,26 @@ haven't agreed to them. The AI only answers people who call us. Cold calls stay 
 | `TELEPHONY_WEBHOOK_SECRET` | Phone menu, AI receptionist, Phone log |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_NUMBER` | Click-to-call |
 | `GOOGLE_PLACES_API_KEY` | Lead finder via Google (optional) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_DRIVE_REFRESH_TOKEN` | Company Drive (the token is saved by the Connect button) |
+| `HUNTER_API_KEY`, `REOON_API_KEY` | Prospect research: finding and verifying emails (optional) |
+| `WHATSAPP_BUSINESS_ACCOUNT_ID` | WhatsApp templates, broadcasts and the setup checker |
 | `META_GRAPH_VERSION` | Optional; defaults to `v26.0` |
 
-Code: `lib/growth/*`, `app/admin/(dashboard)/growth/*`, `app/api/whatsapp`, `app/api/voice/[step]`,
-`app/api/cron`, `components/growth/*`. Tables: migration `0011_growth_tools.sql`.
+Code: `lib/growth/*`, `lib/secrets.ts`, `lib/call-lists.ts`, `app/admin/(dashboard)/growth/*`,
+`app/admin/(dashboard)/drive`, `app/api/whatsapp`, `app/api/voice/[step]`, `app/api/drive/*`,
+`app/api/cron`, `components/growth/*`, `components/drive/*`. Tables: migrations `0011_growth_tools.sql`
+and `0012_access_connections_lists_drive.sql`.
+
+## Added in 0012
+
+| Feature | Where | Notes |
+| --- | --- | --- |
+| Connections | `/admin/growth/connections` | Admin only. Graph API checks in `lib/growth/meta-setup.ts` |
+| WhatsApp team inbox | `/admin/growth/whatsapp` | Assignment, tags, notes, open/done, quick replies (`wa_quick_replies`). Features modelled on ArnasDon/wacrm (MIT), rebuilt for D1 |
+| WhatsApp broadcasts | `/admin/growth/whatsapp/broadcasts` | Approved templates only; ≤1000 recipients; 60 per cron run; status via webhook (`lib/growth/broadcasts.ts`) |
+| Call lists | `/admin/growth/lists` | Excel parsed in the browser (`read-excel-file`), rows in `call_list_rows`, markers in `lib/call-lists.ts` |
+| Prospects & sequences | `/admin/growth/prospects` | Ideas from Sellbird (AGPL), written from scratch, no code copied: buying signals, decision maker, email patterns + Reoon/Hunter verification (`lib/growth/research.ts`); paced, threaded follow-ups that stop on reply (`lib/growth/sequences.ts`) |
+| Company Drive | `/admin/drive` | OAuth (full `drive` scope) by an admin; every file id is checked to be inside the "LYNVO OS" folder (`lib/growth/drive.ts`). Uploads stream through `/api/drive/upload` (≤95 MB) |
+| Permissions | `/admin/access` | New keys: `social`, `whatsapp`, `prospecting`, `call_lists`, `phone`, `drive`; grouped by area. 0012 copies `crm`/`website` grants so nobody lost access |
+
+The cron (`/api/cron`, every 10 minutes) now runs scheduled posts, broadcasts and sequences in parallel.

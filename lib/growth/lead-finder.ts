@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getSecret } from "@/lib/secrets";
+
 /**
  * Finds businesses to call, from free sources:
  *  - OpenStreetMap (Nominatim to find the area, Overpass for businesses). Free,
@@ -203,7 +205,7 @@ export async function searchOsm(input: { area: string; category: string; keyword
 }
 
 export async function searchGoogle(input: { area: string; category: string; keyword: string; limit: number }) {
-  const key = (process.env.GOOGLE_PLACES_API_KEY ?? "").trim();
+  const key = await getSecret("GOOGLE_PLACES_API_KEY");
   if (!key) throw new FinderError("Google Places isn't connected. Use OpenStreetMap, or add GOOGLE_PLACES_API_KEY.");
   const category = CATEGORIES.find((entry) => entry.key === input.category)?.label.split(/,|&/)[0].trim() ?? "";
   const textQuery = `${input.keyword || category || "businesses"} in ${input.area}`.slice(0, 200);

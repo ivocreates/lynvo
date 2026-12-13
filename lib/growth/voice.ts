@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/db/server";
 import { getAiBinding } from "@/lib/db/cloudflare";
 import { getAppUrl } from "@/lib/env";
 import { summariseConversation } from "@/lib/ai";
-import { last10, toE164Digits, twilioEnv, voiceSecret } from "@/lib/growth/config";
+import { last10, toE164Digits, twilioEnv } from "@/lib/growth/config";
 
 /**
  * Phone IVR and AI receptionist as TwiML: works with Twilio and with
@@ -22,8 +22,15 @@ export const escapeXml = (value: string) =>
 export const twiml = (inner: string) =>
   new Response(`<?xml version="1.0" encoding="UTF-8"?><Response>${inner}</Response>`, { headers: { "Content-Type": "text/xml; charset=utf-8" } });
 
+// The webhook key is one fixed value per company; the voice route sets it once
+// it has checked the incoming request, so building TwiML URLs can stay synchronous.
+let webhookKey = "";
+export const setVoiceKey = (key: string) => {
+  webhookKey = key;
+};
+
 export function voiceUrl(step: string, extra: Record<string, string> = {}) {
-  const params = new URLSearchParams({ key: voiceSecret(), ...extra });
+  const params = new URLSearchParams({ key: webhookKey, ...extra });
   return escapeXml(`${getAppUrl()}/api/voice/${step}?${params}`);
 }
 
@@ -53,7 +60,7 @@ export async function appendTurns(sessionId: string, turns: Turn[], extra: Recor
 export async function transcribeRecording(recordingUrl: string) {
   const ai = getAiBinding();
   if (!ai || !/^https:\/\//.test(recordingUrl)) return "";
-  const { accountSid, authToken } = twilioEnv();
+  const { accountSid, authToken } = await twilioEnv();
   const headers: Record<string, string> = accountSid && authToken ? { Authorization: `Basic ${btoa(`${accountSid}:${authToken}`)}` } : {};
   try {
     const response = await fetch(`${recordingUrl}${/\.(mp3|wav)$/.test(recordingUrl) ? "" : ".mp3"}`, { headers });
@@ -168,7 +175,7 @@ export async function closeSession(callId: string, details: { status: string; du
  * outcome is logged by the caller as usual (Call mode / lead page).
  */
 export async function clickToCall(agentPhone: string, leadPhone: string, leadName: string) {
-  const { accountSid, authToken, number } = twilioEnv();
+  const { accountSid, authToken, number } = await twilioEnv();
   if (!accountSid || !authToken || !number) return { ok: false as const, message: "Click-to-call isn't set up (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_NUMBER)." };
   const agent = `+${toE164Digits(agentPhone)}`;
   const lead = `+${toE164Digits(leadPhone)}`;

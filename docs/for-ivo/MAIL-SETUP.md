@@ -125,7 +125,7 @@ Then add a signature with LYNVO's name, postal address and phone to each shared 
 | Manage mailboxes, access, signatures | <https://app.lynvo.studio/admin/mailboxes> |
 | Send a lead email from sales@ | Open the lead in <https://app.lynvo.studio/admin/crm> → **Outreach** → **From** |
 
-Who gets what (the full table is in `docs/MAILBOXES.md`):
+Who gets what (the full table is in [app/MAILBOXES.md](../app/MAILBOXES.md)):
 
 - **You and Pritesh:** every shared mailbox, plus your own (ivo@ / pritesh@).
 - **Vidya (marketing):** contact@, hello@, sales@, vidya@.

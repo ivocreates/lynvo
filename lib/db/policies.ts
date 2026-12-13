@@ -352,10 +352,19 @@ export const POLICIES: Record<string, TablePolicy> = {
   crm_referrals: managedBy((ctx) => perm(ctx, "crm")),
   telephony_calls: managedBy((ctx) => perm(ctx, "crm")),
   // ---------------------------------------------------------------- migration 0011 (growth tools)
-  wa_contacts: managedBy((ctx) => perm(ctx, "crm")),
-  wa_messages: managedBy((ctx) => perm(ctx, "crm")),
-  voice_sessions: managedBy((ctx) => perm(ctx, "crm")),
-  social_posts: managedBy((ctx) => perm(ctx, "website") || perm(ctx, "crm")),
+  wa_contacts: managedBy((ctx) => perm(ctx, "whatsapp")),
+  wa_messages: managedBy((ctx) => perm(ctx, "whatsapp")),
+  voice_sessions: managedBy((ctx) => perm(ctx, "phone") || perm(ctx, "crm")),
+  social_posts: managedBy((ctx) => perm(ctx, "social")),
+  // ---------------------------------------------------------------- migration 0012
+  // integration_secrets has no policy on purpose: only server code (admin-checked) reads it.
+  wa_quick_replies: managedBy((ctx) => perm(ctx, "whatsapp")),
+  wa_broadcasts: managedBy((ctx) => perm(ctx, "whatsapp")),
+  wa_broadcast_recipients: managedBy((ctx) => perm(ctx, "whatsapp")),
+  call_lists: managedBy((ctx) => perm(ctx, "call_lists")),
+  call_list_rows: managedBy((ctx) => perm(ctx, "call_lists")),
+  email_sequences: managedBy((ctx) => perm(ctx, "prospecting")),
+  sequence_enrollments: managedBy((ctx) => perm(ctx, "prospecting")),
   // Public signing goes through a verified token with the system client; this is the admin side.
   signature_requests: managedBy((ctx) => perm(ctx, "letters")),
   work_categories: content(`"work_categories".active = 1`),

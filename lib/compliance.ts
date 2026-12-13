@@ -22,7 +22,7 @@ import { getStudioUrl } from "@/lib/env";
  * In code: every outreach mailbox email carries the postal address and an
  * opt-out link plus List-Unsubscribe headers, and nobody on the
  * do-not-contact list (email_suppressions) is emailed by a mailbox, the CRM
- * or subscriber updates. See docs/EMAIL-COMPLIANCE.md.
+ * or subscriber updates. See docs/for-ivo/EMAIL-COMPLIANCE.md.
  */
 
 export const SUPPRESSION_REASONS = {

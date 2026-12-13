@@ -1,12 +1,14 @@
 import "server-only";
 
 import { createAdminClient } from "@/lib/db/server";
+import { getSecrets } from "@/lib/secrets";
 
 /**
  * Growth tools: lead finder, WhatsApp, social publishing, phone IVR.
- * Keys and tokens are Worker secrets (never in the database or wrangler.toml);
- * behaviour the team can change lives in site_settings under GROWTH_KEY.
- * Setup steps for every secret: docs/GROWTH-TOOLS.md.
+ * Keys and tokens are pasted in LYNVO OS → Connections (stored encrypted, see
+ * lib/secrets.ts) or set as Worker secrets; never in wrangler.toml. Behaviour
+ * the team can change lives in site_settings under GROWTH_KEY.
+ * Setup steps for every secret: docs/app/GROWTH-TOOLS.md.
  */
 
 const env = (name: string) => (process.env[name] ?? "").trim();
@@ -87,39 +89,44 @@ export async function saveGrowthConfig(config: GrowthConfig) {
 
 // ---------------------------------------------------------------- connections
 
-export const whatsappEnv = () => ({
-  token: env("WHATSAPP_TOKEN"),
-  phoneNumberId: env("WHATSAPP_PHONE_NUMBER_ID"),
-  verifyToken: env("WHATSAPP_VERIFY_TOKEN"),
-  appSecret: env("META_APP_SECRET"),
-});
+export async function whatsappEnv() {
+  const v = await getSecrets(["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_BUSINESS_ACCOUNT_ID", "WHATSAPP_VERIFY_TOKEN", "META_APP_SECRET"]);
+  return { token: v.WHATSAPP_TOKEN, phoneNumberId: v.WHATSAPP_PHONE_NUMBER_ID, businessAccountId: v.WHATSAPP_BUSINESS_ACCOUNT_ID, verifyToken: v.WHATSAPP_VERIFY_TOKEN, appSecret: v.META_APP_SECRET };
+}
 
-export const metaEnv = () => ({
-  pageId: env("META_PAGE_ID"),
-  pageToken: env("META_PAGE_TOKEN"),
-  instagramId: env("INSTAGRAM_ACCOUNT_ID"),
-});
+export async function metaEnv() {
+  const v = await getSecrets(["META_PAGE_ID", "META_PAGE_TOKEN", "INSTAGRAM_ACCOUNT_ID"]);
+  return { pageId: v.META_PAGE_ID, pageToken: v.META_PAGE_TOKEN, instagramId: v.INSTAGRAM_ACCOUNT_ID };
+}
 
-export const telegramEnv = () => ({ token: env("TELEGRAM_BOT_TOKEN"), channel: env("TELEGRAM_CHANNEL") });
+export async function telegramEnv() {
+  const v = await getSecrets(["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHANNEL"]);
+  return { token: v.TELEGRAM_BOT_TOKEN, channel: v.TELEGRAM_CHANNEL };
+}
 
-export const twilioEnv = () => ({
-  accountSid: env("TWILIO_ACCOUNT_SID"),
-  authToken: env("TWILIO_AUTH_TOKEN"),
-  number: env("TWILIO_NUMBER"),
-});
+export async function twilioEnv() {
+  const v = await getSecrets(["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_NUMBER"]);
+  return { accountSid: v.TWILIO_ACCOUNT_SID, authToken: v.TWILIO_AUTH_TOKEN, number: v.TWILIO_NUMBER };
+}
 
-export const voiceSecret = () => env("TELEPHONY_WEBHOOK_SECRET");
+export async function voiceSecret() {
+  return (await getSecrets(["TELEPHONY_WEBHOOK_SECRET"])).TELEPHONY_WEBHOOK_SECRET;
+}
 
 /** Graph API version for WhatsApp, Facebook and Instagram calls. v26.0 was released 29 July 2026. */
 export const GRAPH = `https://graph.facebook.com/${env("META_GRAPH_VERSION") || "v26.0"}`;
 
 export type Connection = { key: string; name: string; connected: boolean; free: string; needs: string[] };
 
-export function connections(): Connection[] {
-  const wa = whatsappEnv();
-  const meta = metaEnv();
-  const tg = telegramEnv();
-  const tw = twilioEnv();
+export async function connections(): Promise<Connection[]> {
+  const [wa, meta, tg, tw, voice, extra] = await Promise.all([
+    whatsappEnv(),
+    metaEnv(),
+    telegramEnv(),
+    twilioEnv(),
+    voiceSecret(),
+    getSecrets(["GOOGLE_PLACES_API_KEY", "GOOGLE_DRIVE_REFRESH_TOKEN", "HUNTER_API_KEY", "REOON_API_KEY"]),
+  ]);
   return [
     {
       key: "ai",
@@ -138,7 +145,7 @@ export function connections(): Connection[] {
     {
       key: "places",
       name: "Lead finder: Google Places (optional)",
-      connected: Boolean(env("GOOGLE_PLACES_API_KEY")),
+      connected: Boolean(extra.GOOGLE_PLACES_API_KEY),
       free: "Free monthly allowance from Google; needs a billing account",
       needs: ["GOOGLE_PLACES_API_KEY"],
     },
@@ -173,7 +180,7 @@ export function connections(): Connection[] {
     {
       key: "voice",
       name: "Phone IVR & AI receptionist (Twilio-compatible)",
-      connected: voiceSecret().length >= 16,
+      connected: voice.length >= 16,
       free: "Our side is free; the phone number and minutes are billed by the provider",
       needs: ["TELEPHONY_WEBHOOK_SECRET"],
     },
@@ -184,10 +191,33 @@ export function connections(): Connection[] {
       free: "Trial credit to start; then per-minute",
       needs: ["TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_NUMBER"],
     },
+    {
+      key: "drive",
+      name: "Google Drive (company files)",
+      connected: Boolean(extra.GOOGLE_DRIVE_REFRESH_TOKEN),
+      free: "Free with your Google account's storage (15 GB free)",
+      needs: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+    },
+    {
+      key: "hunter",
+      name: "Prospecting: Hunter (find the right person's email, optional)",
+      connected: Boolean(extra.HUNTER_API_KEY),
+      free: "25 searches a month free",
+      needs: ["HUNTER_API_KEY"],
+    },
+    {
+      key: "reoon",
+      name: "Prospecting: Reoon (check an email exists before sending, optional)",
+      connected: Boolean(extra.REOON_API_KEY),
+      free: "Free daily allowance of checks",
+      needs: ["REOON_API_KEY"],
+    },
   ];
 }
 
-export const isConnected = (key: string) => connections().find((entry) => entry.key === key)?.connected ?? false;
+export async function isConnected(key: string) {
+  return (await connections()).find((entry) => entry.key === key)?.connected ?? false;
+}
 
 /** Digits only, with an Indian country code added to bare 10-digit numbers. */
 export function toE164Digits(phone: string | null | undefined, defaultCountry = "91") {

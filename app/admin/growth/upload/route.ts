@@ -20,7 +20,7 @@ const MAX_BYTES = 100 * 1024 * 1024;
 
 export async function PUT(request: NextRequest) {
   const profile = await getCurrentProfile();
-  if (!profile || !((await can(profile, "website")) || (await can(profile, "crm")))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  if (!profile || !(await can(profile, "social"))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
 
   const type = (request.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
   const extension = TYPES[type];

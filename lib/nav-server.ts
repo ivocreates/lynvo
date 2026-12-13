@@ -19,7 +19,7 @@ export const getNavContext = cache(async (profile: Profile) => {
 
   const [boxes, whatsapp, followups] = await Promise.all([
     mailboxesFor(profile).catch(() => []),
-    crm ? db.from("wa_contacts").select("id", { count: "exact", head: true }).gt("unread", 0) : Promise.resolve({ count: 0 }),
+    permissions.includes("whatsapp") ? db.from("wa_contacts").select("id", { count: "exact", head: true }).gt("unread", 0) : Promise.resolve({ count: 0 }),
     crm
       ? db
           .from("crm_leads")
