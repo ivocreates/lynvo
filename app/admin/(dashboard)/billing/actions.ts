@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/db/server";
+import { createAdminClient, createClient } from "@/lib/db/server";
 import { requirePermission, requireAdmin, recordAudit, getCurrentProfile } from "@/lib/auth";
 import { uploadImage } from "@/lib/storage";
 import { emailBillingDocument, emailReceipt, inBackground } from "@/lib/deliver";
+import { maintenanceDates, notifyClient, raiseSubscriptionInvoice } from "@/lib/client-billing";
+import { parseList } from "@/lib/client-messages";
 import {
   BILLING_SETTING_KEYS,
   MANUAL_STATUSES,
@@ -436,12 +438,12 @@ export async function recordPayment(formData: FormData) {
   const db = createClient();
   const { data: doc } = await db
     .from("billing_documents")
-    .select("doc_type, status, total, amount_paid, client_id")
+    .select("doc_type, number, currency, status, total, amount_paid, client_id")
     .eq("id", documentId)
     .maybeSingle();
 
   if (!doc) redirect(withFlag(target, "error=missing"));
-  const invoice = doc as { doc_type: string; status: string; total: number; amount_paid: number; client_id: string | null };
+  const invoice = doc as { doc_type: string; number: string; currency: string; status: string; total: number; amount_paid: number; client_id: string | null };
 
   if (invoice.doc_type !== "invoice") redirect(withFlag(target, `error=${encodeURIComponent("Payments are recorded against invoices.")}`));
   if (invoice.status === "cancelled") redirect(withFlag(target, `error=${encodeURIComponent("This invoice is cancelled.")}`));
@@ -487,6 +489,24 @@ export async function recordPayment(formData: FormData) {
 
   await recordAudit("payment", "billing_documents", documentId, { amount, method });
   if (formData.get("email_receipt") !== "0") inBackground(emailReceipt((payment as { id: string }).id));
+  // A thank-you on WhatsApp / SMS too, where the client gets notices there (the receipt email covers email).
+  if (invoice.client_id && formData.get("email_receipt") !== "0") {
+    const clientId = invoice.client_id;
+    inBackground(
+      (async () => {
+        const { data: client } = await createAdminClient().from("clients").select("notify_channels, reminders_paused").eq("id", clientId).maybeSingle();
+        const channels = parseList((client as { notify_channels?: unknown } | null)?.notify_channels, ["email"]).filter((channel) => channel !== "email");
+        if (!channels.length || (client as { reminders_paused?: boolean } | null)?.reminders_paused) return;
+        await notifyClient({
+          clientId,
+          kind: "payment_received",
+          channels,
+          sentBy: profile.id,
+          extra: { amount: new Intl.NumberFormat("en-IN", { style: "currency", currency: invoice.currency || "INR" }).format(amount), invoice_number: invoice.number },
+        });
+      })(),
+    );
+  }
   revalidateBilling(documentId, invoice.client_id);
   redirect(withFlag(target, "paid=1"));
 }
@@ -690,7 +710,11 @@ export async function saveSubscription(formData: FormData) {
   }
 
   const text = (field: string) => String(formData.get(field) ?? "").trim() || null;
-  const startDate = text("start_date") ?? todayIso();
+  const goLive = text("go_live_on");
+  const startDate = text("start_date") ?? goLive ?? todayIso();
+  // Maintenance is free for some months after go-live; billing starts the day after.
+  const freeMonths = Math.max(0, Math.min(24, Math.round(Number(formData.get("free_months") ?? 0) || 0)));
+  const plan = goLive ? maintenanceDates(goLive, freeMonths) : null;
 
   const values = {
     client_id: clientId,
@@ -702,7 +726,10 @@ export async function saveSubscription(formData: FormData) {
     currency: (text("currency") ?? "INR").toUpperCase(),
     cycle: SUBSCRIPTION_CYCLES.some((entry) => entry.value === cycle) ? cycle : "monthly",
     start_date: startDate,
-    next_invoice_on: text("next_invoice_on") ?? startDate,
+    next_invoice_on: text("next_invoice_on") ?? plan?.firstInvoice ?? startDate,
+    go_live_on: goLive,
+    free_until: plan?.freeUntil ?? null,
+    auto_invoice: formData.get("auto_invoice") === "on",
     status: ["active", "paused", "cancelled"].includes(status) ? status : "active",
     notes: text("notes"),
     updated_at: new Date().toISOString(),
@@ -743,82 +770,15 @@ export async function invoiceSubscription(formData: FormData) {
   const target = back(formData, "/admin/billing/subscriptions");
   if (!UUID.test(id)) return;
 
-  const db = createClient();
-  const { data: row } = await db
-    .from("client_subscriptions")
-    .select("*, clients(name, email, phone, address, gstin, region)")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (!row) redirect(withFlag(target, "error=missing"));
-  const subscription = row as Record<string, any>;
-  const client = (subscription.clients ?? {}) as Record<string, any>;
-
-  if (subscription.status !== "active") {
-    redirect(withFlag(target, `error=${encodeURIComponent("Only active subscriptions can be invoiced.")}`));
-  }
-
-  const periodStart: string = subscription.next_invoice_on ?? todayIso();
-  const months = cycleMonths(subscription.cycle);
-  const periodEnd = addDays(addMonths(periodStart, months), -1);
-  const fmt = (iso: string) =>
-    new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-
-  const today = todayIso();
-  const invoiceTerms = await getSetting(db, "billing_invoice_terms");
-
-  const result = await insertDocument(
-    db,
-    {
-      doc_type: "invoice",
-      status: formData.get("issue_now") === "on" ? "sent" : "draft",
-      issue_date: today,
-      due_date: addDays(today, 7),
-      client_id: subscription.client_id,
-      client_name: client.name ?? "Client",
-      client_email: client.email,
-      client_phone: client.phone,
-      client_address: client.address,
-      client_gstin: client.gstin,
-      region: readRegion(client.region),
-      currency: subscription.currency,
-      discount: 0,
-      notes: `${subscription.name} for ${fmt(periodStart)} – ${fmt(periodEnd)}`,
-      terms: invoiceTerms || null,
-      invoice_kind: "recurring",
-    },
-    [
-      {
-        name: subscription.name,
-        description: [subscription.description, `Service period: ${fmt(periodStart)} – ${fmt(periodEnd)}`]
-          .filter(Boolean)
-          .join("\n"),
-        category: subscription.category ?? "Maintenance",
-        // Printed as a one-off charge for this period so it counts toward the invoice total.
-        recurring: "one_time",
-        unit: months === 12 ? "year" : months === 1 ? "month" : `${months} months`,
-        hsn_sac: null,
-        quantity: 1,
-        unit_price: Number(subscription.amount),
-        tax_rate: Number(subscription.tax_rate),
-        line_total: Number(subscription.amount),
-      },
-    ],
-    profile.id
-  );
-
+  const issue = formData.get("issue_now") === "on";
+  const result = await raiseSubscriptionInvoice(createClient(), id, profile.id, issue);
   if ("error" in result) redirect(withFlag(target, `error=${encodeURIComponent(result.error)}`));
-  const invoice = result as { id: string; number: string };
 
-  await db
-    .from("client_subscriptions")
-    .update({ next_invoice_on: addMonths(periodStart, months), last_invoice_id: invoice.id, updated_at: new Date().toISOString() })
-    .eq("id", id);
-
-  await recordAudit("invoice", "client_subscriptions", id, { invoice: invoice.id });
-  revalidateBilling(invoice.id, subscription.client_id);
+  if (issue) inBackground(notifyClient({ clientId: result.clientId, kind: "invoice_issued", documentId: result.id, subscriptionId: id, sentBy: profile.id }));
+  await recordAudit("invoice", "client_subscriptions", id, { invoice: result.id });
+  revalidateBilling(result.id, result.clientId);
   revalidatePath("/admin/billing/subscriptions");
-  redirect(`/admin/billing/${invoice.id}?converted=1`);
+  redirect(`/admin/billing/${result.id}?converted=1`);
 }
 
 // ---------------------------------------------------------------------------

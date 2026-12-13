@@ -337,6 +337,8 @@ export const BILLING_SETTING_GROUPS: SettingGroup[] = [
       { key: "billing_quote_terms", label: "Default quote terms", type: "textarea" },
       { key: "billing_invoice_terms", label: "Default invoice terms", type: "textarea" },
       { key: "billing_bank_details", label: "Bank / payment details", type: "textarea" },
+      { key: "billing_upi_id", label: "UPI ID", type: "text", help: "e.g. lynvo@okaxis. Clients allowed to pay by UPI see it with a tap-to-pay link." },
+      { key: "billing_cheque_payee", label: "Cheques payable to", type: "text", help: "Defaults to the registered LLP name." },
       { key: "billing_payment_terms", label: "Default payment schedule", type: "textarea", help: "Printed on quotations, e.g. 40% advance / 60% before deployment." },
       { key: "billing_advance_percent", label: "Default advance %", type: "text", help: "Pre-filled when converting an accepted quote into an advance invoice." },
       { key: "billing_receipt_note", label: "Payment receipt note", type: "textarea", help: "Printed at the foot of payment receipts." },

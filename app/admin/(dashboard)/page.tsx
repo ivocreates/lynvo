@@ -292,7 +292,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: { 
 
   if (active === "leads") {
     const [{ data: dueRows }, { data: newLeadRows }, { data: enquiryRows }, open, won] = await Promise.all([
-      db.from("crm_leads").select("id, company, contact_name, status, next_follow_up, priority").lte("next_follow_up", today).in("status", OPEN_STATUSES).order("next_follow_up", { ascending: true }).limit(8),
+      db.from("crm_leads").select("id, company, contact_name, status, next_follow_up, priority").lte("next_follow_up", today).in("status", OPEN_STATUSES).is("archived_at", null).order("next_follow_up", { ascending: true }).limit(8),
       db.from("crm_leads").select("id, company, contact_name, status, city, created_at").order("created_at", { ascending: false }).limit(8),
       db.from("contacts").select("id, name, company, service, created_at").eq("status", "new").order("created_at", { ascending: false }).limit(8),
       count("crm_leads", (q) => q.in("status", OPEN_STATUSES)),

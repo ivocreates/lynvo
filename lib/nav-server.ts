@@ -25,6 +25,7 @@ export const getNavContext = cache(async (profile: Profile) => {
           .from("crm_leads")
           .select("id", { count: "exact", head: true })
           .in("status", OPEN_STATUSES)
+          .is("archived_at", null)
           .lte("next_follow_up", todayIso())
           .or(`owner_id.eq.${profile.id},owner_id.is.null`)
       : Promise.resolve({ count: 0 }),

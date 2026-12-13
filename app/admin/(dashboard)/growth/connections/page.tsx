@@ -334,6 +334,10 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               <Ext href="https://hunter.io/api-keys">API keys</Ext>.
             </li>
             <li>
+              <strong>dev.to</strong>: approved blog articles from the AI autopilot are cross-posted there with a link back to our blog (no SEO penalty). Free.{" "}
+              <Ext href="https://dev.to/settings/extensions">dev.to → Settings → Extensions</Ext> → &ldquo;DEV Community API Keys&rdquo; → generate.
+            </li>
+            <li>
               <strong>Reoon</strong>: checks an email address exists before a sequence sends to it (protects your domain&apos;s reputation). Free daily checks.{" "}
               <Ext href="https://emailverifier.reoon.com/">emailverifier.reoon.com</Ext> → API → create key.
             </li>
@@ -344,6 +348,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               { name: "GOOGLE_PLACES_API_KEY", label: "Google Places API key", secret: true },
               { name: "HUNTER_API_KEY", label: "Hunter API key", secret: true },
               { name: "REOON_API_KEY", label: "Reoon API key", secret: true },
+              { name: "DEVTO_API_KEY", label: "dev.to API key", secret: true },
             ]}
           />
         </section>

@@ -20,7 +20,20 @@ export type SubscriptionRecord = {
   next_invoice_on: string | null;
   status: string;
   notes: string | null;
+  go_live_on?: string | null;
+  free_until?: string | null;
+  auto_invoice?: boolean | null;
 };
+
+/** Whole months between go-live and the day after the free period, for editing. */
+function freeMonthsOf(subscription?: SubscriptionRecord) {
+  if (!subscription) return 3;
+  if (!subscription.go_live_on || !subscription.free_until) return 0;
+  const start = new Date(`${subscription.go_live_on}T00:00:00Z`);
+  const end = new Date(`${subscription.free_until}T00:00:00Z`);
+  end.setUTCDate(end.getUTCDate() + 1);
+  return Math.max(0, (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth());
+}
 
 /** Plans offered as one-click starting points; prices mirror the catalogue. */
 const PLAN_HINTS = [
@@ -127,11 +140,28 @@ export default function SubscriptionForm({
         <input id={`sub-start-${id}`} name="start_date" type="date" defaultValue={subscription?.start_date ?? todayIso()} className={FIELD} />
       </div>
       <div>
+        <label htmlFor={`sub-golive-${id}`} className={LABEL}>
+          Site went live on
+        </label>
+        <input id={`sub-golive-${id}`} name="go_live_on" type="date" defaultValue={subscription?.go_live_on ?? ""} className={FIELD} />
+      </div>
+      <div>
+        <label htmlFor={`sub-free-${id}`} className={LABEL}>
+          Free months after go-live
+        </label>
+        <input id={`sub-free-${id}`} name="free_months" type="number" min="0" max="24" defaultValue={freeMonthsOf(subscription)} className={FIELD} />
+      </div>
+      <div>
         <label htmlFor={`sub-next-${id}`} className={LABEL}>
           Next invoice on
         </label>
         <input id={`sub-next-${id}`} name="next_invoice_on" type="date" defaultValue={subscription?.next_invoice_on ?? ""} className={FIELD} />
+        <span className="mt-1 block text-[11px] text-text-primary/50">Blank: the day the free months end.</span>
       </div>
+      <label className="flex items-center gap-2 self-end pb-2 text-sm text-ink-900">
+        <input type="checkbox" name="auto_invoice" defaultChecked={subscription?.auto_invoice ?? true} className="h-4 w-4 accent-brand-700" />
+        Invoice and remind automatically
+      </label>
       <div>
         <label htmlFor={`sub-category-${id}`} className={LABEL}>
           Category

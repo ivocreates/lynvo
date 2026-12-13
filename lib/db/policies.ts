@@ -365,6 +365,9 @@ export const POLICIES: Record<string, TablePolicy> = {
   call_list_rows: managedBy((ctx) => perm(ctx, "call_lists")),
   email_sequences: managedBy((ctx) => perm(ctx, "prospecting")),
   sequence_enrollments: managedBy((ctx) => perm(ctx, "prospecting")),
+  // ---------------------------------------------------------------- migration 0013
+  lead_keys: managedBy((ctx) => perm(ctx, "crm") || perm(ctx, "call_lists") || perm(ctx, "prospecting")),
+  client_notifications: managedBy((ctx) => perm(ctx, "billing.manage") || perm(ctx, "clients.manage")),
   // Public signing goes through a verified token with the system client; this is the admin side.
   signature_requests: managedBy((ctx) => perm(ctx, "letters")),
   work_categories: content(`"work_categories".active = 1`),

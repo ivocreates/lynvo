@@ -10,6 +10,7 @@ import SubmitButton from "@/components/admin/submit-button";
 import BillingDocument from "@/components/documents/billing-document";
 import { receiptNumber } from "@/components/documents/payment-receipt";
 import { acceptQuote } from "../../actions";
+import HowToPay from "@/components/client/how-to-pay";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -102,6 +103,12 @@ export default async function ClientQuotePage({
               Receipt {receiptNumber(payment.id, payment.paid_on)} · {formatMoney(Number(payment.amount), payment.currency)}
             </Link>
           ))}
+        </div>
+      )}
+
+      {!isQuote && ["sent", "partially_paid", "overdue"].includes(doc.status) && Number(doc.balance_due ?? doc.total) > 0 && (
+        <div className="mb-6">
+          <HowToPay clientId={profile.client_id} amount={Number(doc.balance_due ?? doc.total)} currency={doc.currency} reference={`invoice ${doc.number}`} />
         </div>
       )}
 

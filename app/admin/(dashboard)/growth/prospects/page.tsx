@@ -21,6 +21,7 @@ export default async function ProspectsPage({ searchParams }: { searchParams: { 
     .from("crm_leads")
     .select("id, company, contact_name, website, city, email, email_status, status, signals, researched_at")
     .in("status", ["new", "researching", "contacted", "follow_up"])
+    .is("archived_at", null)
     .or("website.not.is.null,email.not.is.null")
     .order("created_at", { ascending: false })
     .limit(150);

@@ -125,7 +125,7 @@ export async function connections(): Promise<Connection[]> {
     telegramEnv(),
     twilioEnv(),
     voiceSecret(),
-    getSecrets(["GOOGLE_PLACES_API_KEY", "GOOGLE_DRIVE_REFRESH_TOKEN", "HUNTER_API_KEY", "REOON_API_KEY"]),
+    getSecrets(["GOOGLE_PLACES_API_KEY", "GOOGLE_DRIVE_REFRESH_TOKEN", "HUNTER_API_KEY", "REOON_API_KEY", "DEVTO_API_KEY"]),
   ]);
   return [
     {
@@ -204,6 +204,13 @@ export async function connections(): Promise<Connection[]> {
       connected: Boolean(extra.HUNTER_API_KEY),
       free: "25 searches a month free",
       needs: ["HUNTER_API_KEY"],
+    },
+    {
+      key: "devto",
+      name: "Blog cross-posting: dev.to",
+      connected: Boolean(extra.DEVTO_API_KEY),
+      free: "Free. Approved blog articles are cross-posted with a link back to our site",
+      needs: ["DEVTO_API_KEY"],
     },
     {
       key: "reoon",

@@ -32,6 +32,7 @@ export const SECRET_NAMES = [
   "GOOGLE_DRIVE_REFRESH_TOKEN",
   "HUNTER_API_KEY",
   "REOON_API_KEY",
+  "DEVTO_API_KEY",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 export const isSecretName = (value: string): value is SecretName => (SECRET_NAMES as readonly string[]).includes(value);

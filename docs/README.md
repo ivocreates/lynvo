@@ -8,7 +8,7 @@ Things only Ivo (or Pritesh) does: accounts, keys, DNS, access.
 
 | Doc | What's in it |
 | --- | --- |
-| [SETUP-CHECKLIST.md](for-ivo/SETUP-CHECKLIST.md) | **Start here.** Everything left to do, in order, with links: DNS, email, access, WhatsApp, Facebook/Instagram, Google Drive, cold email keys, Telegram, Twilio, SEO, Android |
+| [SETUP-CHECKLIST.md](for-ivo/SETUP-CHECKLIST.md) | **Start here.** Everything left to do, in order, with links: DNS, email, access, WhatsApp, Facebook/Instagram, Google Drive, cold email keys, Telegram, Twilio, SEO, Android, client billing reminders, the AI autopilot |
 | [MAIL-SETUP.md](for-ivo/MAIL-SETUP.md) | Email Routing and Resend in detail |
 | [EMAIL-COMPLIANCE.md](for-ivo/EMAIL-COMPLIANCE.md) | Rules for sales email in India and abroad, DNS records (DMARC) |
 | [ANDROID_APP.md](for-ivo/ANDROID_APP.md) | Building and releasing the Android app, the signing key |
@@ -21,6 +21,7 @@ Plain how-tos for people using LYNVO OS. Safe to send as they are.
 | --- | --- |
 | [GETTING-STARTED.md](team/GETTING-STARTED.md) | Everyone: the menu, Ctrl+K, house rules |
 | [MAIL.md](team/MAIL.md) | Everyone: the inbox, search, shortcuts |
+| [LEADS-AND-CLIENTS.md](team/LEADS-AND-CLIENTS.md) | Sales and billing: lead filters, Excel import, duplicates, client bills and reminders |
 | [CALL-LISTS.md](team/CALL-LISTS.md) | Whoever calls through Excel sheets |
 | [WHATSAPP.md](team/WHATSAPP.md) | Whoever answers WhatsApp |
 | [PROSPECTING.md](team/PROSPECTING.md) | Lead finder, research, cold email sequences |

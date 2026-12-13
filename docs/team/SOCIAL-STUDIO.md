@@ -30,3 +30,10 @@ picture or reel there. For YouTube Shorts, download the MP4 and upload it in You
 - Use only images and music we have the rights to (our own, Pexels, Unsplash, or AI images made here).
 - Check spelling, prices and dates before publishing: a post can be deleted, but screenshots last.
 - Brand colours, fonts and logo: [LYNVO_Brand_Summary_Reference.pdf](LYNVO_Brand_Summary_Reference.pdf).
+
+## The weekly AI autopilot
+
+Every Monday the AI drafts two posts and one reel (and a blog article) about our services. They wait in
+**Growth &amp; marketing → AI autopilot &amp; approvals** ([https://app.lynvo.studio/admin/growth/autopilot](https://app.lynvo.studio/admin/growth/autopilot)).
+Read each one, fix the caption if needed, and press *Approve* (now or scheduled) or *Skip*. For a reel, press
+*Make reel video* first (Chrome or Edge). Nothing is posted without someone approving it.

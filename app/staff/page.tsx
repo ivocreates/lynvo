@@ -68,7 +68,7 @@ export default async function StaffHomePage() {
   if (isSales) {
     const [calls, followUps, meetings, won] = await Promise.all([
       db.from("crm_activities").select("id", { count: "exact", head: true }).eq("created_by", profile.id).in("kind", ["call", "whatsapp", "email"]).gte("occurred_at", istToIso(today)),
-      db.from("crm_leads").select("id", { count: "exact", head: true }).lte("next_follow_up", today).not("status", "in", "(won,lost)").or(`owner_id.eq.${profile.id},owner_id.is.null`),
+      db.from("crm_leads").select("id", { count: "exact", head: true }).lte("next_follow_up", today).not("status", "in", "(won,lost)").is("archived_at", null).or(`owner_id.eq.${profile.id},owner_id.is.null`),
       db.from("crm_activities").select("id", { count: "exact", head: true }).eq("created_by", profile.id).eq("outcome", "meeting_booked").gte("occurred_at", istToIso(week)),
       db.from("crm_leads").select("id", { count: "exact", head: true }).eq("owner_id", profile.id).eq("status", "won").gte("updated_at", `${today.slice(0, 7)}-01T00:00:00`),
     ]);

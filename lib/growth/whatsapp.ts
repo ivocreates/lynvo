@@ -1,5 +1,6 @@
 import "server-only";
 
+import { guessCountry, saveLead } from "@/lib/lead-dedupe";
 import { createAdminClient } from "@/lib/db/server";
 import { assistantReply, summariseConversation } from "@/lib/ai";
 import { GRAPH, getGrowthConfig, last10, safeEqual, toE164Digits, whatsappEnv } from "@/lib/growth/config";
@@ -144,20 +145,18 @@ async function ensureLead(contact: Contact, details: { name?: string; company?: 
   if (!config.whatsapp.createLeads) return null;
   const db = createAdminClient();
   const company = details.company || details.name || contact.name || `WhatsApp +${contact.phone}`;
-  const { data: lead } = await db
-    .from("crm_leads")
-    .insert({
-      company,
-      contact_name: details.name || contact.name || null,
-      phone: `+${contact.phone}`,
-      source: "whatsapp",
-      status: "new",
-      priority: "high",
-      research_notes: details.need ? `WhatsApp enquiry: ${details.need}` : "Wrote to us on WhatsApp.",
-    })
-    .select("id")
-    .single();
-  const leadId = (lead as { id: string } | null)?.id ?? null;
+  // Someone already in the CRM (same number or business) is linked, not added again.
+  const saved = await saveLead({
+    company,
+    contact_name: details.name || contact.name || null,
+    phone: `+${contact.phone}`,
+    country: guessCountry(null, `+${contact.phone}`),
+    source: "whatsapp",
+    status: "new",
+    priority: "high",
+    research_notes: details.need ? `WhatsApp enquiry: ${details.need}` : "Wrote to us on WhatsApp.",
+  });
+  const leadId = "error" in saved ? null : saved.id;
   if (leadId) await db.from("wa_contacts").update({ lead_id: leadId }).eq("id", contact.id);
   return leadId;
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { saveLead } from "@/lib/lead-dedupe";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient, createClient } from "@/lib/db/server";
@@ -83,9 +84,10 @@ export async function saveImportedLeads(payload: string, options: { site: "studi
     return { ok: false, message: "That list couldn't be saved. Preview it again." };
   }
   if (rows.length === 0) return { ok: false, message: "Nothing selected." };
-  const db = createClient();
-  const { error } = await db.from("crm_leads").insert(
-    rows.map((row) => ({
+  let created = 0;
+  let merged = 0;
+  for (const row of rows) {
+    const result = await saveLead({
       company: row.company,
       contact_name: row.contact_name || null,
       designation: row.designation || null,
@@ -102,13 +104,19 @@ export async function saveImportedLeads(payload: string, options: { site: "studi
       site: options.site === "tech" ? "tech" : "studio",
       owner_id: actor.id,
       created_by: actor.id,
-    }))
-  );
-  if (error) return { ok: false, message: "Saving failed. Please try again." };
-  await recordAudit("import", "crm_leads", null, { imported: rows.length, via: "ai" });
+    });
+    if ("error" in result) continue;
+    if (result.created) created += 1;
+    else merged += 1;
+  }
+  if (!created && !merged) return { ok: false, message: "Saving failed. Please try again." };
+  await recordAudit("import", "crm_leads", null, { imported: created, merged, via: "ai" });
   revalidatePath("/admin/crm");
   revalidatePath("/admin/crm/leads");
-  return { ok: true, message: `Saved ${rows.length} lead${rows.length === 1 ? "" : "s"} to the call list.` };
+  return {
+    ok: true,
+    message: `Saved ${created} new lead${created === 1 ? "" : "s"}${merged ? `; ${merged} already in the CRM were updated instead of duplicated` : ""}.`,
+  };
 }
 
 // ---------------------------------------------------------------- call logging
@@ -169,14 +177,10 @@ export async function saveCallLog(payload: string) {
     let leadId = UUID.test(row.lead_id) ? row.lead_id : "";
     if (!leadId) {
       if (!row.create) continue;
-      const { data } = await db
-        .from("crm_leads")
-        .insert({ company: row.company, phone: row.phone || null, source: "cold_call", owner_id: actor.id, created_by: actor.id })
-        .select("id")
-        .maybeSingle();
-      if (!data) continue;
-      leadId = (data as { id: string }).id;
-      created += 1;
+      const result = await saveLead({ company: row.company, phone: row.phone || null, source: "cold_call", owner_id: actor.id, created_by: actor.id });
+      if ("error" in result) continue;
+      leadId = result.id;
+      if (result.created) created += 1;
     }
     const followUp = /^\d{4}-\d{2}-\d{2}$/.test(row.follow_up_on) ? row.follow_up_on : null;
     const { error } = await db.from("crm_activities").insert({

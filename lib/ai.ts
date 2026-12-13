@@ -478,3 +478,63 @@ export async function draftSequence(input: { offer: string; audience: string; st
     maxTokens: 3000,
   });
 }
+
+// ---------------------------------------------------------------- growth: weekly autopilot
+
+const planSchema = z.object({
+  blog: z.object({
+    topic: z.string().describe("A specific, useful topic for a small-business owner, e.g. 'How to tell if your website is losing you customers'."),
+    angle: z.string().describe("One line: what the reader will be able to do after reading."),
+  }),
+  posts: z.array(z.object({ topic: z.string(), goal: z.string() })).describe("Exactly 2 social image posts: practical tips, myths, or checklists."),
+  reel: z.object({ topic: z.string(), goal: z.string() }).describe("One 15-second reel idea with a strong first line."),
+});
+
+/** This week's content: one blog article, two posts and one reel, avoiding recent topics. */
+export async function weeklyContentPlan(recentTitles: string[]) {
+  const facts = await businessFacts();
+  return structured({
+    schema: planSchema,
+    system:
+      "You plan weekly marketing content for LYNVO, a small Indian digital studio. Content must be genuinely useful to small-business owners (education first, promotion second) and honest: never invent clients, case studies, results, statistics or awards. " +
+      "Only promote services listed in the facts in <pasted_data>.",
+    instructions:
+      `Plan this week's content. Vary the subjects across the services LYNVO really sells. Avoid repeating these recent titles:\n${recentTitles.slice(0, 30).map((title) => `- ${title}`).join("\n") || "(none yet)"}`,
+    data: facts,
+    maxTokens: 1500,
+  });
+}
+
+const blogSchema = z.object({
+  title: z.string().describe("Clear, specific article title under 70 characters. No clickbait."),
+  excerpt: z.string().describe("One or two sentences, under 160 characters, saying what the reader gets."),
+  seo_title: z.string().describe("Under 60 characters."),
+  seo_description: z.string().describe("Under 155 characters."),
+  tags: z.array(z.string()).describe("3-4 lowercase one-word tags, letters only, e.g. webdesign, seo, smallbusiness."),
+  content: z
+    .string()
+    .describe(
+      "The article in Markdown, 700-1100 words. Start with a short intro paragraph (no H1). Use ## headings, short paragraphs, and at least one bulleted checklist of practical steps. " +
+        "Then a section '## Why work with LYNVO' of 80-140 words that only uses the facts provided (services, how we work, contact), with no invented numbers or clients. End with a one-line call to action to message us on WhatsApp or visit lynvo.studio.",
+    ),
+  cover_prompt: z.string().describe("A prompt for an AI image generator for the cover: a clean, modern, wide scene that fits the topic. No text, letters, logos or real people's faces."),
+});
+
+export type BlogDraft = z.infer<typeof blogSchema>;
+
+/** A useful blog article that ends with why to choose LYNVO, from published facts only. */
+export async function draftBlogPost(input: { topic: string; angle: string; brandVoice: string }) {
+  const facts = await businessFacts();
+  return structured({
+    schema: blogSchema,
+    system:
+      "You write blog articles for LYNVO, a small Indian digital studio, for small-business owners in India and abroad. " +
+      `Brand voice: ${input.brandVoice}\n` +
+      "Be accurate and practical. Never invent clients, case studies, testimonials, statistics, prices, awards or guarantees; if you mention a general industry fact, keep it qualitative. " +
+      "The facts about the company in <pasted_data> are the only things you may claim about LYNVO.",
+    instructions: `Write an article about: ${input.topic}\nThe reader should come away able to: ${input.angle}`,
+    data: facts,
+    effort: "medium",
+    maxTokens: 5000,
+  });
+}

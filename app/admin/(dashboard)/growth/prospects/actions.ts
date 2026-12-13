@@ -1,5 +1,6 @@
 "use server";
 
+import { registerLeadKeys, type LeadInput } from "@/lib/lead-dedupe";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { recordAudit, requirePermission } from "@/lib/auth";
@@ -39,6 +40,8 @@ export async function researchLead(leadId: string): Promise<ResearchResult> {
     else if (!lead.email_status) updates.email_status = "manual";
   }
   await db.from("crm_leads").update(updates).eq("id", leadId);
+  const { data: fresh } = await db.from("crm_leads").select("company, phone, email, website, city").eq("id", leadId).maybeSingle();
+  if (fresh) await registerLeadKeys(leadId, fresh as LeadInput);
   revalidatePath("/admin/growth/prospects");
   return { ok: true, signals: research.signals, people: research.people, emails: research.emails, savedEmail };
 }
@@ -48,7 +51,10 @@ export async function setLeadEmail(leadId: string, email: string, status: "manua
   await requirePermission("prospecting");
   const clean = email.trim().toLowerCase();
   if (!UUID.test(leadId) || !isEmail(clean)) return { ok: false, message: "Enter a valid email." };
-  await createAdminClient().from("crm_leads").update({ email: clean, email_status: status, updated_at: new Date().toISOString() }).eq("id", leadId);
+  const db = createAdminClient();
+  await db.from("crm_leads").update({ email: clean, email_status: status, updated_at: new Date().toISOString() }).eq("id", leadId);
+  const { data: fresh } = await db.from("crm_leads").select("company, phone, email, website, city").eq("id", leadId).maybeSingle();
+  if (fresh) await registerLeadKeys(leadId, fresh as LeadInput);
   revalidatePath("/admin/growth/prospects");
   return { ok: true, message: status === "manual" ? "Email confirmed: sequences may use it." : "Email saved." };
 }

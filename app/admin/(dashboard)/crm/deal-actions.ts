@@ -1,5 +1,6 @@
 "use server";
 
+import { saveLead } from "@/lib/lead-dedupe";
 import { suppressedAmong } from "@/lib/compliance";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -213,9 +214,7 @@ export async function referralToLead(formData: FormData) {
   if (!referral) redirect("/admin/crm/referrals?error=missing");
   if (referral.lead_id) redirect(`/admin/crm/leads/${referral.lead_id}`);
   const contact = String(referral.prospect_contact ?? "");
-  const { data: lead } = await db
-    .from("crm_leads")
-    .insert({
+  const savedLead = await saveLead({
       company: referral.prospect_name,
       phone: /\d{6,}/.test(contact.replace(/\D/g, "")) && !contact.includes("@") ? contact : null,
       email: EMAIL.test(contact) ? contact : null,
@@ -225,9 +224,8 @@ export async function referralToLead(formData: FormData) {
       priority: "high",
       owner_id: actor.id,
       created_by: actor.id,
-    })
-    .select("id")
-    .maybeSingle();
+    });
+  const lead = "error" in savedLead ? null : { id: savedLead.id };
   if (!lead) redirect("/admin/crm/referrals?error=lead");
   await db.from("crm_referrals").update({ lead_id: lead.id, status: referral.status === "new" ? "contacted" : referral.status }).eq("id", id);
   revalidatePath("/admin/crm/referrals");

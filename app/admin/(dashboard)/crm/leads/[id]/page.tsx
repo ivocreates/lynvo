@@ -24,6 +24,8 @@ import SubmitButton from "@/components/admin/submit-button";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
 import CopyButton from "@/components/admin/copy-button";
 import { convertLead, deleteLead, logActivity, setLeadStatus, updateLead } from "../../actions";
+import { setLeadArchived } from "../bulk-actions";
+import { ARCHIVE_REASONS, ARCHIVE_REASON_LABELS } from "@/lib/lead-filters";
 import { scheduleMeeting, updateDeal } from "../../deal-actions";
 import OutreachComposer from "@/components/crm/outreach-composer";
 import { mailboxesFor } from "@/lib/mail";
@@ -52,7 +54,7 @@ export default async function LeadPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { created?: string; saved?: string; logged?: string; converted?: string; duplicate?: string; error?: string };
+  searchParams: { created?: string; saved?: string; logged?: string; converted?: string; duplicate?: string; clash?: string; error?: string };
   // saved=meeting after booking a meeting; error=deal|meeting|email|send from deal-actions.
 }) {
   const profile = await requirePermission("crm");
@@ -89,6 +91,8 @@ export default async function LeadPage({
     project_stage: string | null;
     commission_amount: number | null;
     meeting_at: string | null;
+    archived_at: string | null;
+    archive_reason: string | null;
   };
   const activities = (activityRows ?? []) as Activity[];
   const ownerList = (ownerRows ?? []) as { id: string; display_name: string | null; email: string; role: string }[];
@@ -194,8 +198,10 @@ export default async function LeadPage({
         success={success}
         error={
           searchParams.duplicate
-            ? "This business is already in the CRM — you've been taken to the existing lead."
-            : (searchParams.error && DEAL_ERRORS[searchParams.error]) || errorText(searchParams.error)
+            ? `This business is already in the CRM${{ phone: " (same phone number)", email: " (same email)", domain: " (same website)", name: " (same name and town)" }[searchParams.duplicate] ?? ""}, so you've been taken to the existing lead. Any new details were added to it.`
+            : searchParams.clash
+              ? "Saved, but another lead has the same phone, email or website. Merge them in Leads → Data & duplicates."
+              : (searchParams.error && DEAL_ERRORS[searchParams.error]) || errorText(searchParams.error)
         }
       />
 
@@ -547,6 +553,32 @@ export default async function LeadPage({
               {lead.research_notes && <p className="mt-3 whitespace-pre-line text-text-primary/80">{lead.research_notes}</p>}
             </section>
           )}
+
+          <section className="rounded-card border border-border bg-surface p-4">
+            <h2 className="font-display text-base font-semibold text-ink-900">{lead.archived_at ? "Archived" : "Hide this lead"}</h2>
+            {lead.archived_at ? (
+              <p className="mt-1 text-sm text-text-primary/70">
+                Archived {String(lead.archived_at).slice(0, 10)}
+                {lead.archive_reason ? ` (${ARCHIVE_REASON_LABELS[lead.archive_reason] ?? lead.archive_reason})` : ""}. It is hidden from lists but still stops duplicates.
+              </p>
+            ) : (
+              <p className="mt-1 text-sm text-text-primary/70">Closed, not reachable or declined? Archive it to clear it from your lists. You can restore it any time.</p>
+            )}
+            <form action={setLeadArchived} className="mt-3 flex flex-wrap items-center gap-2">
+              <input type="hidden" name="id" value={lead.id} />
+              {lead.archived_at ? (
+                <button type="submit" name="reason" value="restore" className="rounded-card border border-border px-3 py-1.5 text-sm hover:bg-canvas-warm">
+                  Restore to active leads
+                </button>
+              ) : (
+                ARCHIVE_REASONS.map((reason) => (
+                  <button key={reason.value} type="submit" name="reason" value={reason.value} className="rounded-card border border-border px-3 py-1.5 text-sm hover:bg-canvas-warm">
+                    {reason.label}
+                  </button>
+                ))
+              )}
+            </form>
+          </section>
 
           {isAdmin && (
             <form action={deleteLead}>

@@ -1,5 +1,6 @@
 "use server";
 
+import { findExistingLead, guessCountry, leadKeys, registerLeadKeys, saveLead } from "@/lib/lead-dedupe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
@@ -71,29 +72,17 @@ export async function createLead(formData: FormData) {
   const values = leadValues(formData);
   if (values.company.length < 2) redirect(flag(target, `error=${encodeURIComponent("Add the business name.")}`));
 
-  const db = createClient();
-
-  // Avoid calling the same business twice: match on phone first, then name.
-  if (values.phone) {
-    const digits = values.phone.replace(/\D/g, "").slice(-10);
-    if (digits.length >= 8) {
-      const { data: duplicate } = await db.from("crm_leads").select("id").ilike("phone", `%${digits}%`).limit(1).maybeSingle();
-      if (duplicate) redirect(`/admin/crm/leads/${(duplicate as { id: string }).id}?duplicate=1`);
-    }
-  }
+  // One record per business: the same phone, email, website or name + town opens the existing lead.
+  const duplicate = await findExistingLead(leadKeys(values));
+  if (duplicate) redirect(`/admin/crm/leads/${duplicate.leadId}?duplicate=${duplicate.matchedOn}`);
 
   const ownerId = String(formData.get("owner_id") ?? "");
-  const { data, error } = await db
-    .from("crm_leads")
-    .insert({ ...values, owner_id: UUID.test(ownerId) ? ownerId : actor.id, created_by: actor.id })
-    .select("id")
-    .maybeSingle();
+  const result = await saveLead({ ...values, owner_id: UUID.test(ownerId) ? ownerId : actor.id, created_by: actor.id });
+  if ("error" in result) redirect(flag(target, `error=${encodeURIComponent("Could not add the lead.")}`));
 
-  if (error || !data) redirect(flag(target, `error=${encodeURIComponent("Could not add the lead. Has migration 0030 been run?")}`));
-
-  await recordAudit("create", "crm_leads", (data as { id: string }).id, { company: values.company });
+  await recordAudit("create", "crm_leads", result.id, { company: values.company });
   revalidateCrm();
-  redirect(`/admin/crm/leads/${(data as { id: string }).id}?created=1`);
+  redirect(`/admin/crm/leads/${result.id}?${result.created ? "created=1" : "duplicate=1"}`);
 }
 
 export async function updateLead(formData: FormData) {
@@ -113,8 +102,10 @@ export async function updateLead(formData: FormData) {
     .eq("id", id);
 
   if (error) redirect(`/admin/crm/leads/${id}?error=${encodeURIComponent("Could not save the lead.")}`);
+  // Keep the duplicate index in step; a clash means another lead has the same phone/email/site.
+  const clashes = await registerLeadKeys(id, values);
   revalidateCrm(id);
-  redirect(`/admin/crm/leads/${id}?saved=1`);
+  redirect(`/admin/crm/leads/${id}?saved=1${clashes.length ? `&clash=${clashes[0]}` : ""}`);
 }
 
 export async function setLeadStatus(formData: FormData) {
@@ -259,45 +250,32 @@ export async function importLeads(formData: FormData) {
   const source = oneOf(String(formData.get("source") ?? ""), LEAD_SOURCES, "google_maps");
   const site = formData.get("site") === "tech" ? "tech" : "studio";
 
-  const db = createClient();
-  const { data: existing } = await db.from("crm_leads").select("phone, company");
-  const knownPhones = new Set(
-    ((existing ?? []) as { phone: string | null }[]).map((row) => (row.phone ?? "").replace(/\D/g, "").slice(-10)).filter(Boolean)
-  );
-  const knownNames = new Set(((existing ?? []) as { company: string }[]).map((row) => row.company.trim().toLowerCase()));
-
-  const fresh = rows.filter((row) => {
-    const digits = row.phone.replace(/\D/g, "").slice(-10);
-    if (digits && knownPhones.has(digits)) return false;
-    if (knownNames.has(row.company.trim().toLowerCase())) return false;
-    if (digits) knownPhones.add(digits);
-    knownNames.add(row.company.trim().toLowerCase());
-    return true;
-  });
-
-  if (fresh.length > 0) {
-    const { error } = await db.from("crm_leads").insert(
-      fresh.map((row) => ({
-        company: row.company.slice(0, 200),
-        contact_name: row.contact_name || null,
-        phone: row.phone || null,
-        email: row.email || null,
-        website: row.website || null,
-        city: row.city || null,
-        industry: row.industry || null,
-        notes: row.notes || null,
-        source,
-        site,
-        owner_id: actor.id,
-        created_by: actor.id,
-      }))
-    );
-    if (error) redirect(`/admin/crm/leads?error=${encodeURIComponent("Import failed. Check the file and try again.")}`);
+  let created = 0;
+  let merged = 0;
+  for (const row of rows) {
+    const result = await saveLead({
+      company: row.company.slice(0, 200),
+      contact_name: row.contact_name || null,
+      phone: row.phone || null,
+      email: row.email || null,
+      website: row.website || null,
+      city: row.city || null,
+      country: guessCountry(row.city, row.phone),
+      industry: row.industry || null,
+      research_notes: row.notes || null,
+      source,
+      site,
+      owner_id: actor.id,
+      created_by: actor.id,
+    });
+    if ("error" in result) continue;
+    if (result.created) created += 1;
+    else merged += 1;
   }
 
-  await recordAudit("import", "crm_leads", null, { imported: fresh.length, skipped: rows.length - fresh.length });
+  await recordAudit("import", "crm_leads", null, { imported: created, merged });
   revalidateCrm();
-  redirect(`/admin/crm/leads?imported=${fresh.length}&skipped=${rows.length - fresh.length}`);
+  redirect(`/admin/crm/leads?imported=${created}&skipped=${merged}`);
 }
 
 /** Turns a website enquiry into a lead. */
@@ -315,9 +293,7 @@ export async function leadFromContact(formData: FormData) {
   const { data: existing } = await db.from("crm_leads").select("id").eq("contact_id", contactId).maybeSingle();
   if (existing) redirect(`/admin/crm/leads/${(existing as { id: string }).id}`);
 
-  const { data } = await db
-    .from("crm_leads")
-    .insert({
+  const saved = await saveLead({
       company: c.company || c.name || "Website enquiry",
       contact_name: c.name ?? null,
       email: c.email ?? null,
@@ -330,9 +306,8 @@ export async function leadFromContact(formData: FormData) {
       owner_id: actor.id,
       next_follow_up: todayIso(),
       created_by: actor.id,
-    })
-    .select("id")
-    .maybeSingle();
+    });
+  const data = "error" in saved ? null : { id: saved.id };
 
   await db.from("contacts").update({ status: "read" }).eq("id", contactId);
   revalidateCrm();

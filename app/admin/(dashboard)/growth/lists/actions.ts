@@ -1,5 +1,6 @@
 "use server";
 
+import { guessCountry, saveLead } from "@/lib/lead-dedupe";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { hasRole, recordAudit, requirePermission, type Profile } from "@/lib/auth";
@@ -137,40 +138,32 @@ export async function convertCallRow(rowId: string, site: "studio" | "tech" = "s
   if (!list) return { ok: false, message: "Unknown row." };
   if (row.lead_id) return { ok: true, message: "Already in the CRM.", id: row.lead_id };
 
-  const digits = (row.phone ?? "").replace(/\D/g, "").slice(-10);
-  let leadId: string | null = null;
-  if (digits.length === 10) {
-    const { data: existing } = await db.from("crm_leads").select("id, phone").ilike("phone", `%${digits.slice(-4)}%`).limit(50);
-    const match = ((existing ?? []) as { id: string; phone: string | null }[]).find((lead) => String(lead.phone ?? "").replace(/\D/g, "").slice(-10) === digits);
-    leadId = match?.id ?? null;
-  }
-  if (!leadId) {
-    leadId = crypto.randomUUID();
-    const extra = Object.entries(row.data ?? {})
-      .filter(([, value]) => value && String(value).trim())
-      .slice(0, 25)
-      .map(([key, value]) => `${key}: ${String(value).slice(0, 200)}`)
-      .join("\n");
-    const email = row.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email) ? row.email : null;
-    const { error } = await db.from("crm_leads").insert({
-      id: leadId,
-      company: (row.company || row.name || row.phone || "Unnamed").slice(0, 200),
-      contact_name: row.company ? row.name : null,
-      phone: row.phone,
-      email,
-      email_status: email ? "risky" : null,
-      city: row.city,
-      notes: row.note,
-      research_notes: `From call list “${list.name}”.\n${extra}`.slice(0, 4000),
-      status: "follow_up",
-      priority: row.status === "interested" ? "high" : "medium",
-      source: "call_list",
-      site,
-      owner_id: list.assigned_to ?? actor.id,
-      created_by: actor.id,
-    });
-    if (error) return { ok: false, message: "Couldn't create the lead. Try again." };
-  }
+  const extra = Object.entries(row.data ?? {})
+    .filter(([, value]) => value && String(value).trim())
+    .slice(0, 25)
+    .map(([key, value]) => `${key}: ${String(value).slice(0, 200)}`)
+    .join("\n");
+  const email = row.email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(row.email) ? row.email : null;
+  // Same phone, email, website or name + town as an existing lead: link to it instead of duplicating.
+  const saved = await saveLead({
+    company: (row.company || row.name || row.phone || "Unnamed").slice(0, 200),
+    contact_name: row.company ? row.name : null,
+    phone: row.phone,
+    email,
+    email_status: email ? "risky" : null,
+    city: row.city,
+    country: guessCountry(row.city, row.phone),
+    notes: row.note,
+    research_notes: `From call list “${list.name}”.\n${extra}`.slice(0, 4000),
+    status: "follow_up",
+    priority: row.status === "interested" ? "high" : "medium",
+    source: "call_list",
+    site,
+    owner_id: list.assigned_to ?? actor.id,
+    created_by: actor.id,
+  });
+  if ("error" in saved) return { ok: false, message: "Couldn't create the lead. Try again." };
+  const leadId = saved.id;
   await db.from("call_list_rows").update({ lead_id: leadId, status: "converted", updated_by: actor.id, updated_at: new Date().toISOString() }).eq("id", rowId);
   await recordAudit("create", "crm_leads", leadId, { via: "call_list", list: list.id });
   revalidatePath("/admin/crm/leads");

@@ -5,10 +5,12 @@ import { can, requirePermission } from "@/lib/auth";
 import {
   INVOICE_KIND_LABELS,
   PAYMENT_METHOD_LABELS,
+  PAYMENT_METHODS,
   RECEIVABLE_STATUSES,
   cycleLabel,
   effectiveStatus,
   formatMoney,
+  todayIso,
   type InvoiceKind,
 } from "@/lib/admin/billing";
 import PageHeader from "@/components/admin/page-header";
@@ -17,6 +19,23 @@ import StatusBadge from "@/components/admin/status-badge";
 import Flash, { errorText } from "@/components/admin/flash";
 import SubscriptionForm, { type SubscriptionRecord } from "@/components/admin/subscription-form";
 import { invoiceSubscription } from "../../../billing/actions";
+import { saveClientPaymentPrefs, sendClientReminder } from "../../billing-actions";
+import { NOTIFY_CHANNELS, parseList } from "@/lib/client-messages";
+import SubmitButton from "@/components/admin/submit-button";
+
+type Notification = { id: string; kind: string; channel: string; recipient: string | null; status: string; error: string | null; created_at: string; document_id: string | null };
+
+const KIND_LABELS: Record<string, string> = {
+  invoice_issued: "New invoice",
+  due_soon: "Due in 3 days",
+  due_today: "Due today",
+  overdue_3: "3 days overdue",
+  overdue_10: "10 days overdue",
+  overdue_30: "30 days overdue",
+  free_ending: "Free maintenance ending",
+  payment_received: "Payment thank-you",
+  manual: "Manual reminder",
+};
 
 type Doc = {
   id: string;
@@ -50,17 +69,34 @@ export default async function ClientAccountPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { saved?: string; error?: string };
+  searchParams: { saved?: string; error?: string; reminded?: string };
 }) {
   const profile = await requirePermission("clients.manage");
   const billing = await can(profile, "billing.manage");
 
   const db = createClient();
-  const { data: clientRow } = await db.from("clients").select("id, name, contact_name, email, phone").eq("id", params.id).maybeSingle();
+  const { data: clientRow } = await db
+    .from("clients")
+    .select("id, name, contact_name, email, phone, payment_methods, preferred_payment, notify_channels, reminders_paused")
+    .eq("id", params.id)
+    .maybeSingle();
   if (!clientRow) notFound();
-  const client = clientRow as { id: string; name: string; contact_name: string | null; email: string | null; phone: string | null };
+  const client = clientRow as {
+    id: string;
+    name: string;
+    contact_name: string | null;
+    email: string | null;
+    phone: string | null;
+    payment_methods: unknown;
+    preferred_payment: string | null;
+    notify_channels: unknown;
+    reminders_paused: boolean;
+  };
+  const allowed = parseList(client.payment_methods, ["bank_transfer", "upi"]);
+  const channels = parseList(client.notify_channels, ["email"]);
+  const today = todayIso();
 
-  const [{ data: docRows }, { data: paymentRows }, { data: subscriptionRows }] = await Promise.all([
+  const [{ data: docRows }, { data: paymentRows }, { data: subscriptionRows }, { data: notificationRows }] = await Promise.all([
     db
       .from("billing_documents")
       .select("id, doc_type, number, status, issue_date, due_date, currency, total, balance_due, invoice_kind, source_quote_id")
@@ -72,14 +108,16 @@ export default async function ClientAccountPage({
       .eq("client_id", params.id)
       .order("paid_on", { ascending: false }),
     db.from("client_subscriptions").select("*").eq("client_id", params.id).order("status"),
+    db.from("client_notifications").select("id, kind, channel, recipient, status, error, created_at, document_id").eq("client_id", params.id).order("created_at", { ascending: false }).limit(30),
   ]);
+  const notifications = (notificationRows ?? []) as Notification[];
 
   const docs = (docRows ?? []) as Doc[];
   const payments = (paymentRows ?? []) as Payment[];
   const subscriptions = (subscriptionRows ?? []) as SubscriptionRecord[];
   const invoices = docs.filter((doc) => doc.doc_type === "invoice" && doc.status !== "cancelled" && doc.status !== "draft");
   const quotes = docs.filter((doc) => doc.doc_type === "quote");
-  const outstanding = invoices.filter((doc) => RECEIVABLE_STATUSES.includes(doc.status));
+  const outstanding = invoices.filter((doc) => RECEIVABLE_STATUSES.includes(doc.status) && Number(doc.balance_due ?? doc.total) > 0);
   const numberById = new Map(docs.map((doc) => [doc.id, doc.number]));
 
   // What the client has actually bought: line items of issued, non-cancelled invoices.
@@ -113,7 +151,10 @@ export default async function ClientAccountPage({
         description={[client.contact_name, client.email, client.phone].filter(Boolean).join(" · ") || "Billing history and plans."}
       />
       <ClientTabs clientId={client.id} active="account" />
-      <Flash success={searchParams.saved ? "Saved." : null} error={errorText(searchParams.error)} />
+      <Flash
+        success={searchParams.reminded ? `Reminder sent by ${searchParams.reminded}.` : searchParams.saved ? "Saved." : null}
+        error={errorText(searchParams.error)}
+      />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => (
@@ -151,6 +192,7 @@ export default async function ClientAccountPage({
                   <tr>
                     <th className="py-2 pr-2 font-medium">Document</th>
                     <th className="py-2 pr-2 font-medium">Issued</th>
+                    <th className="py-2 pr-2 font-medium">Due</th>
                     <th className="py-2 pr-2 font-medium">Status</th>
                     <th className="py-2 pr-2 text-right font-medium">Total</th>
                     <th className="py-2 text-right font-medium">Balance</th>
@@ -169,6 +211,9 @@ export default async function ClientAccountPage({
                         </span>
                       </td>
                       <td className="py-2 pr-2">{doc.issue_date}</td>
+                      <td className={`py-2 pr-2 ${doc.doc_type === "invoice" && doc.due_date && doc.due_date < today && Number(doc.balance_due ?? 0) > 0 && RECEIVABLE_STATUSES.includes(doc.status) ? "font-medium text-error" : ""}`}>
+                        {doc.doc_type === "invoice" ? doc.due_date ?? "—" : "—"}
+                      </td>
                       <td className="py-2 pr-2"><StatusBadge status={effectiveStatus(doc)} /></td>
                       <td className="py-2 pr-2 text-right">{formatMoney(Number(doc.total), doc.currency)}</td>
                       <td className="py-2 text-right font-medium">
@@ -209,6 +254,105 @@ export default async function ClientAccountPage({
 
         <aside className="space-y-6">
           <section className="rounded-card border border-border bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold text-ink-900">Send a reminder</h2>
+            {outstanding.length === 0 ? (
+              <p className="mt-2 text-sm text-text-primary/70">Nothing outstanding. Reminders go out automatically when an invoice is due{client.reminders_paused ? " (paused for this client)" : ""}.</p>
+            ) : (
+              <form key={channels.join(",")} action={sendClientReminder} className="mt-3 space-y-3 text-sm">
+                <input type="hidden" name="client_id" value={client.id} />
+                <select name="document_id" defaultValue={outstanding[outstanding.length - 1]?.id} className="w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm" aria-label="Invoice">
+                  {outstanding.map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.number} · {formatMoney(Number(doc.balance_due ?? doc.total), doc.currency)} · due {doc.due_date ?? "—"}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex flex-wrap gap-3">
+                  {NOTIFY_CHANNELS.map((channel) => (
+                    <label key={channel.value} className="flex items-center gap-1.5">
+                      <input type="checkbox" name="channels" value={channel.value} defaultChecked={channels.includes(channel.value)} className="accent-brand-700" />
+                      {channel.label}
+                    </label>
+                  ))}
+                </div>
+                <SubmitButton pendingLabel="Sending...">Send reminder now</SubmitButton>
+                <p className="text-[11px] text-text-primary/50">
+                  Uses the &ldquo;Manual reminder&rdquo; text from <Link href="/admin/billing/messages" className="underline">Client messages</Link>.
+                </p>
+              </form>
+            )}
+          </section>
+
+          <section className="rounded-card border border-border bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold text-ink-900">How they pay &amp; hear from us</h2>
+            <form key={[...allowed, client.preferred_payment, ...channels, client.reminders_paused].join(",")} action={saveClientPaymentPrefs} className="mt-3 space-y-4 text-sm">
+              <input type="hidden" name="client_id" value={client.id} />
+              <fieldset>
+                <legend className="text-xs uppercase tracking-[0.14em] text-text-primary/60">Allowed to pay by</legend>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  {PAYMENT_METHODS.filter((method) => method.value !== "other").map((method) => (
+                    <label key={method.value} className="flex items-center gap-1.5">
+                      <input type="checkbox" name="payment_methods" value={method.value} defaultChecked={allowed.includes(method.value)} className="accent-brand-700" />
+                      {method.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="block text-xs uppercase tracking-[0.14em] text-text-primary/60">
+                Preferred
+                <select name="preferred_payment" defaultValue={client.preferred_payment ?? ""} className="mt-1 w-full rounded-card border border-border bg-canvas-warm px-3 py-2 text-sm normal-case tracking-normal">
+                  <option value="">No preference</option>
+                  {PAYMENT_METHODS.filter((method) => method.value !== "other").map((method) => (
+                    <option key={method.value} value={method.value}>{method.label}</option>
+                  ))}
+                </select>
+              </label>
+              <fieldset>
+                <legend className="text-xs uppercase tracking-[0.14em] text-text-primary/60">Send invoices &amp; reminders by</legend>
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {NOTIFY_CHANNELS.map((channel) => (
+                    <label key={channel.value} className="flex items-center gap-1.5">
+                      <input type="checkbox" name="notify_channels" value={channel.value} defaultChecked={channels.includes(channel.value)} className="accent-brand-700" />
+                      {channel.label}
+                    </label>
+                  ))}
+                </div>
+                {!client.phone && <p className="mt-1 text-[11px] text-warning">Add a phone number on the client for WhatsApp and SMS.</p>}
+              </fieldset>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="reminders_paused" defaultChecked={Boolean(client.reminders_paused)} className="accent-brand-700" />
+                Pause automatic reminders for this client
+              </label>
+              <SubmitButton>Save</SubmitButton>
+            </form>
+          </section>
+
+          <section className="rounded-card border border-border bg-surface p-5">
+            <h2 className="font-display text-lg font-semibold text-ink-900">Messages sent</h2>
+            {notifications.length === 0 ? (
+              <p className="mt-2 text-sm text-text-primary/70">No reminders or notices yet.</p>
+            ) : (
+              <ul className="mt-3 divide-y divide-border text-sm">
+                {notifications.map((entry) => (
+                  <li key={entry.id} className="py-2">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-ink-900">
+                        {KIND_LABELS[entry.kind] ?? entry.kind} · {entry.channel}
+                        {entry.document_id && numberById.get(entry.document_id) ? ` · ${numberById.get(entry.document_id)}` : ""}
+                      </span>
+                      <span className={`text-xs ${entry.status === "sent" ? "text-success" : entry.status === "failed" ? "text-error" : "text-text-primary/50"}`}>{entry.status}</span>
+                    </span>
+                    <span className="block text-xs text-text-primary/60">
+                      {new Date(entry.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}
+                      {entry.error ? ` · ${entry.error}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-card border border-border bg-surface p-5">
             <h2 className="font-display text-lg font-semibold text-ink-900">Payments</h2>
             {payments.length === 0 ? (
               <p className="mt-3 text-sm text-text-primary/70">No payments yet.</p>
@@ -242,7 +386,16 @@ export default async function ClientAccountPage({
                     <span className="capitalize text-text-primary/70">{plan.status}</span>
                   </div>
                   <p className="text-text-primary/70">
-                    {formatMoney(Number(plan.amount), plan.currency)} · {cycleLabel(plan.cycle)} · next {plan.next_invoice_on ?? "—"}
+                    {formatMoney(Number(plan.amount), plan.currency)} · {cycleLabel(plan.cycle)} · next invoice {plan.next_invoice_on ?? "—"}
+                  </p>
+                  <p className="mt-1 flex flex-wrap gap-1.5 text-[11px]">
+                    {plan.free_until && (
+                      <span className={`rounded-full px-2 py-0.5 ${plan.free_until >= today ? "bg-success/10 text-success" : "bg-border/50 text-text-primary/60"}`}>
+                        {plan.free_until >= today ? `Free until ${plan.free_until}` : `Free period ended ${plan.free_until}`}
+                      </span>
+                    )}
+                    {plan.go_live_on && <span className="rounded-full bg-border/50 px-2 py-0.5 text-text-primary/60">Live since {plan.go_live_on}</span>}
+                    <span className="rounded-full bg-border/50 px-2 py-0.5 text-text-primary/60">{plan.auto_invoice === false ? "Invoiced by hand" : "Invoiced automatically"}</span>
                   </p>
                   {billing && plan.status === "active" && (
                     <form action={invoiceSubscription} className="mt-2">
@@ -258,7 +411,8 @@ export default async function ClientAccountPage({
             </ul>
             {billing && (
               <details className="mt-4">
-                <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a plan</summary>
+                <summary className="cursor-pointer text-sm font-medium text-brand-700">Add a maintenance plan</summary>
+                <p className="mt-2 text-xs text-text-primary/60">Maintenance is free for the first 3 months after go-live. The first invoice is raised automatically the day after, then every cycle.</p>
                 <div className="mt-3">
                   <SubscriptionForm clients={[]} fixedClientId={client.id} redirectTo={`/admin/clients/${client.id}/account`} />
                 </div>

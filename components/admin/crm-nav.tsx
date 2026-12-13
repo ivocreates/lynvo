@@ -11,6 +11,7 @@ const LINKS = [
   { key: "calls", href: "/admin/crm/calls", label: "Phone log" },
   { key: "playbook", href: "/admin/crm/playbook", label: "Playbook & scripts" },
   { key: "enquiries", href: "/admin/contacts", label: "Website enquiries" },
+  { key: "data", href: "/admin/crm/data", label: "Data & duplicates" },
 ] as const;
 
 export default function CrmNav({

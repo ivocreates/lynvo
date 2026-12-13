@@ -1,5 +1,6 @@
 "use server";
 
+import { guessCountry, saveLead } from "@/lib/lead-dedupe";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
@@ -109,10 +110,7 @@ export async function saveFoundLeads(payload: string, options: { site: "studio" 
     return { ok: false, message: "That list couldn't be saved. Search again." };
   }
   if (!rows.length) return { ok: false, message: "Nothing selected." };
-  const { error } = await createClient()
-    .from("crm_leads")
-    .insert(
-      rows.map((row) => {
+  const prepared = rows.map((row) => {
         const audit = row.audit as SiteAudit | undefined;
         const interests = audit ? suggestedInterests(audit).filter((interest) => LEAD_INTERESTS.includes(interest)) : row.website ? [] : ["Website", "Google Business Profile"];
         const notes = [
@@ -143,13 +141,23 @@ export async function saveFoundLeads(payload: string, options: { site: "studio" 
           owner_id: actor.id,
           created_by: actor.id,
         };
-      })
-    );
-  if (error) return { ok: false, message: "Saving failed. Please try again." };
-  await recordAudit("import", "crm_leads", null, { imported: rows.length, via: "lead_finder" });
+      });
+  let created = 0;
+  let merged = 0;
+  for (const lead of prepared) {
+    const result = await saveLead({ ...lead, country: guessCountry(lead.city, lead.phone) });
+    if ("error" in result) continue;
+    if (result.created) created += 1;
+    else merged += 1;
+  }
+  if (!created && !merged) return { ok: false, message: "Saving failed. Please try again." };
+  await recordAudit("import", "crm_leads", null, { imported: created, merged, via: "lead_finder" });
   revalidatePath("/admin/crm");
   revalidatePath("/admin/crm/leads");
-  return { ok: true, message: `Added ${rows.length} lead${rows.length === 1 ? "" : "s"} to the call list.` };
+  return {
+    ok: true,
+    message: `Added ${created} lead${created === 1 ? "" : "s"} to the call list${merged ? `; ${merged} were already in the CRM (updated, not duplicated)` : ""}.`,
+  };
 }
 
 // ================================================================ WhatsApp

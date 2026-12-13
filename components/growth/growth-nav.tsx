@@ -6,6 +6,7 @@ const LINKS = [
   { key: "prospects", href: "/admin/growth/prospects", label: "Prospects & sequences" },
   { key: "lists", href: "/admin/growth/lists", label: "Call lists" },
   { key: "whatsapp", href: "/admin/growth/whatsapp", label: "WhatsApp" },
+  { key: "autopilot", href: "/admin/growth/autopilot", label: "AI autopilot" },
   { key: "social", href: "/admin/growth/social", label: "Social studio" },
   { key: "phone", href: "/admin/growth/phone", label: "Phone & IVR" },
   { key: "settings", href: "/admin/growth/settings", label: "Automation settings" },

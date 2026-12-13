@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin/billing";
 import StatusBadge from "@/components/admin/status-badge";
 import { receiptNumber } from "@/components/documents/payment-receipt";
+import HowToPay from "@/components/client/how-to-pay";
 
 export const metadata = { robots: { index: false, follow: false } };
 
@@ -29,7 +30,7 @@ type Row = {
 };
 
 type Payment = { id: string; amount: number; currency: string; paid_on: string; method: string; document_id: string };
-type Subscription = { id: string; name: string; amount: number; currency: string; cycle: string; next_invoice_on: string | null; status: string };
+type Subscription = { id: string; name: string; amount: number; currency: string; cycle: string; next_invoice_on: string | null; status: string; free_until: string | null };
 
 function sum(rows: { currency: string; amount: number }[]) {
   const totals = new Map<string, number>();
@@ -55,7 +56,7 @@ export default async function ClientBillingPage() {
       .order("paid_on", { ascending: false }),
     db
       .from("client_subscriptions")
-      .select("id, name, amount, currency, cycle, next_invoice_on, status")
+      .select("id, name, amount, currency, cycle, next_invoice_on, status, free_until")
       .eq("client_id", profile.client_id),
   ]);
 
@@ -65,7 +66,9 @@ export default async function ClientBillingPage() {
   const invoices = rows.filter((row) => row.doc_type === "invoice");
   const quotes = rows.filter((row) => row.doc_type === "quote");
   const pendingQuotes = quotes.filter((row) => row.status === "sent");
-  const unpaid = invoices.filter((row) => RECEIVABLE_STATUSES.includes(row.status));
+  const unpaid = invoices.filter((row) => RECEIVABLE_STATUSES.includes(row.status) && Number(row.balance_due ?? row.total) > 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const nextDue = [...unpaid].sort((a, b) => String(a.due_date ?? "9999").localeCompare(String(b.due_date ?? "9999")))[0];
   const numberById = new Map(rows.map((row) => [row.id, row.number]));
 
   return (
@@ -82,7 +85,10 @@ export default async function ClientBillingPage() {
           <p className={`mt-2 font-display text-2xl font-semibold ${unpaid.length ? "text-ink-900" : "text-success"}`}>
             {sum(unpaid.map((row) => ({ currency: row.currency, amount: Number(row.balance_due ?? row.total) })))}
           </p>
-          <p className="mt-1 text-xs text-text-primary/60">{unpaid.length} open invoice{unpaid.length === 1 ? "" : "s"}</p>
+          <p className={`mt-1 text-xs ${nextDue?.due_date && nextDue.due_date < today ? "font-medium text-error" : "text-text-primary/60"}`}>
+            {nextDue?.due_date ? `${nextDue.due_date < today ? "Overdue since" : "Next due"} ${nextDue.due_date} · ` : ""}
+            {unpaid.length} open invoice{unpaid.length === 1 ? "" : "s"}
+          </p>
         </div>
         <div className="rounded-card border border-border bg-surface p-5">
           <p className="section-stamp">PAID TO DATE</p>
@@ -97,6 +103,12 @@ export default async function ClientBillingPage() {
           <p className="mt-1 text-xs text-text-primary/60">Accept online in one click</p>
         </div>
       </div>
+
+      {unpaid.length > 0 && (
+        <div className="mt-8">
+          <HowToPay clientId={profile.client_id} />
+        </div>
+      )}
 
       {pendingQuotes.length > 0 && (
         <section className="mt-10">
@@ -154,7 +166,13 @@ export default async function ClientBillingPage() {
                   {formatMoney(Number(plan.amount), plan.currency)} · {cycleLabel(plan.cycle)}
                 </p>
                 <p className="mt-1 text-xs text-text-primary/60">
-                  {plan.status === "paused" ? "Paused" : plan.next_invoice_on ? `Next invoice ${plan.next_invoice_on}` : "Active"}
+                  {plan.status === "paused"
+                    ? "Paused"
+                    : plan.free_until && plan.free_until >= today
+                      ? `Free until ${plan.free_until}; first invoice ${plan.next_invoice_on ?? "after that"}`
+                      : plan.next_invoice_on
+                        ? `Next invoice ${plan.next_invoice_on}`
+                        : "Active"}
                 </p>
               </li>
             ))}

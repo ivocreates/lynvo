@@ -22,3 +22,6 @@ android/local.properties
 dist/
 *.jks
 *.keystore
+
+# Lead and contact spreadsheets: personal data, never committed
+docs/*.xlsx

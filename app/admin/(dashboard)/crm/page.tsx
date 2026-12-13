@@ -47,6 +47,7 @@ export default async function PipelinePage({ searchParams }: { searchParams: { m
   let leadQuery = db
     .from("crm_leads")
     .select("id, company, contact_name, phone, city, status, priority, site, estimated_value, currency, next_follow_up, owner_id, updated_at")
+    .is("archived_at", null)
     .order("next_follow_up", { ascending: true, nullsFirst: false })
     .limit(600);
   if (mine) leadQuery = leadQuery.eq("owner_id", profile.id);

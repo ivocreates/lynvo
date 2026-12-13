@@ -1,5 +1,6 @@
 import "server-only";
 
+import { saveLead } from "@/lib/lead-dedupe";
 import { createAdminClient } from "@/lib/db/server";
 import { getAiBinding } from "@/lib/db/cloudflare";
 import { getAppUrl } from "@/lib/env";
@@ -106,9 +107,7 @@ export async function closeSession(callId: string, details: { status: string; du
 
   // Someone who talked to the assistant or left a message is worth a lead; a silent hang-up isn't.
   if (!leadId && (summary || session?.voicemail_url) && tail.length >= 8) {
-    const { data: lead } = await db
-      .from("crm_leads")
-      .insert({
+    const saved = await saveLead({
         company: fields?.company || fields?.name || `Caller +${toE164Digits(details.from)}`,
         contact_name: fields?.name || null,
         phone: details.from,
@@ -118,10 +117,8 @@ export async function closeSession(callId: string, details: { status: string; du
         interests: fields?.interests ?? [],
         research_notes: [fields?.need, summary].filter(Boolean).join("\n\n").slice(0, 4000) || null,
         next_follow_up: new Date().toISOString().slice(0, 10),
-      })
-      .select("id")
-      .single();
-    leadId = (lead as { id: string } | null)?.id ?? null;
+      });
+    leadId = "error" in saved ? null : saved.id;
   }
 
   let activityId: string | null = null;

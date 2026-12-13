@@ -67,6 +67,7 @@ export default async function CallModePage({
     .from("crm_leads")
     .select("id, company, contact_name, designation, phone, email, city, industry, status, priority, next_follow_up, last_contacted_at, notes, research_notes, owner_id")
     .in("status", OPEN_STATUSES)
+    .is("archived_at", null)
     .limit(800);
   if (!everyone) query = query.or(`owner_id.eq.${profile.id},owner_id.is.null`);
 

@@ -151,7 +151,7 @@ export async function getCalendarItems(
 
   if ((permissions as string[]).includes("crm")) {
     // Sales: my follow-ups (everyone's for managers) and booked meetings with leads.
-    let followUps = db.from("crm_leads").select("id, company, next_follow_up, owner_id").gte("next_follow_up", fromDate).lt("next_follow_up", toDate).not("status", "in", "(won,lost)");
+    let followUps = db.from("crm_leads").select("id, company, next_follow_up, owner_id").gte("next_follow_up", fromDate).lt("next_follow_up", toDate).not("status", "in", "(won,lost)").is("archived_at", null);
     if (!isManager) followUps = followUps.or(`owner_id.eq.${profile.id},owner_id.is.null`);
     const { data: leads } = await followUps.limit(300);
     for (const lead of (leads ?? []) as Record<string, any>[]) {

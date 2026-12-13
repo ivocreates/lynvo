@@ -11,7 +11,7 @@ export interface TableMeta {
 
 export const TABLES: Record<string, TableMeta> = {
   "clients": {
-    "columns": {
+    "columns": { "payment_methods": "json", "preferred_payment": "text", "notify_channels": "json", "reminders_paused": "bool", "country": "text",
       "id": "text",
       "name": "text",
       "contact_name": "text",
@@ -315,7 +315,7 @@ export const TABLES: Record<string, TableMeta> = {
     ]
   },
   "blog_posts": {
-    "columns": {
+    "columns": { "approval": "text", "origin": "text", "syndication": "json",
       "id": "text",
       "slug": "text",
       "title": "text",
@@ -480,7 +480,7 @@ export const TABLES: Record<string, TableMeta> = {
     ]
   },
   "client_subscriptions": {
-    "columns": {
+    "columns": { "go_live_on": "text", "free_until": "text", "auto_invoice": "bool", "engagement_id": "text", "free_notice_sent_at": "text",
       "id": "text",
       "client_id": "text",
       "name": "text",
@@ -531,7 +531,7 @@ export const TABLES: Record<string, TableMeta> = {
     ]
   },
   "crm_leads": {
-    "columns": {
+    "columns": { "archived_at": "text", "archive_reason": "text",
       "id": "text",
       "company": "text",
       "contact_name": "text",
@@ -1349,7 +1349,7 @@ export const TABLES: Record<string, TableMeta> = {
       "pk": ["id"]
     },
     "social_posts": {
-      "columns": { "id": "text", "title": "text", "caption": "text", "link_url": "text", "media_url": "text", "media_kind": "text", "ai_media": "bool", "channels": "json", "status": "text", "scheduled_at": "text", "published_at": "text", "results": "json", "created_by": "text", "created_at": "text", "updated_at": "text" },
+      "columns": { "approval": "text", "origin": "text", "format": "text", "notes": "text", "id": "text", "title": "text", "caption": "text", "link_url": "text", "media_url": "text", "media_kind": "text", "ai_media": "bool", "channels": "json", "status": "text", "scheduled_at": "text", "published_at": "text", "results": "json", "created_by": "text", "created_at": "text", "updated_at": "text" },
       "relations": { "created_by": "profiles" },
       "pk": ["id"]
     },
@@ -1397,6 +1397,16 @@ export const TABLES: Record<string, TableMeta> = {
     "sequence_enrollments": {
       "columns": { "id": "text", "sequence_id": "text", "lead_id": "text", "email": "text", "step": "int", "next_send_at": "text", "status": "text", "last_sent_at": "text", "error": "text", "enrolled_by": "text", "created_at": "text", "updated_at": "text" },
       "relations": { "sequence_id": "email_sequences", "lead_id": "crm_leads", "enrolled_by": "profiles" },
+      "pk": ["id"]
+    },
+    "lead_keys": {
+      "columns": { "key": "text", "lead_id": "text", "kind": "text", "created_at": "text" },
+      "relations": { "lead_id": "crm_leads" },
+      "pk": ["key"]
+    },
+    "client_notifications": {
+      "columns": { "id": "text", "client_id": "text", "document_id": "text", "subscription_id": "text", "kind": "text", "channel": "text", "recipient": "text", "status": "text", "error": "text", "sent_by": "text", "created_at": "text" },
+      "relations": { "client_id": "clients", "document_id": "billing_documents", "subscription_id": "client_subscriptions", "sent_by": "profiles" },
       "pk": ["id"]
     }
 };
