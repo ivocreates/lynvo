@@ -8,6 +8,7 @@ import type { Profile } from "@/lib/auth";
 import { brandedHtml } from "@/lib/email-template";
 import { getAppUrl } from "@/lib/env";
 import { outreachFooter, suppressedAmong } from "@/lib/compliance";
+import { undeliverableAmong } from "@/lib/email-check";
 
 /**
  * LYNVO mailboxes (migration 0008). Incoming mail is stored by worker.ts
@@ -65,6 +66,10 @@ export type MailMessage = {
   starred: boolean;
   sent_by: string | null;
   received_at: string;
+  /** Outgoing mail only, from the Resend webhook (migration 0016). */
+  resend_id?: string | null;
+  delivery_status?: "sent" | "delivered" | "delayed" | "bounced" | "complained" | "failed" | null;
+  delivery_detail?: string | null;
 };
 
 export const FOLDERS = [
@@ -136,6 +141,20 @@ export function parseAddressList(value: string) {
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+}
+
+/**
+ * Sales outreach goes out as a plain personal letter: no logo image, banner or
+ * colour blocks. Gmail and Outlook treat heavily designed mail from a new
+ * domain as marketing (Promotions or Spam); a letter lands in the inbox.
+ */
+function letterHtml(body: string, footer: string | null) {
+  const foot = footer
+    ? `<p style="margin:28px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.5;color:#6b7780">${escapeHtml(footer)
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#6b7780">$1</a>')
+        .replace(/\n/g, "<br>")}</p>`
+    : "";
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body style="margin:0;padding:12px;background:#ffffff">${textToHtml(body)}${foot}</body></html>`;
 }
 
 function textToHtml(text: string) {
@@ -221,6 +240,15 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
     }
   }
 
+  // Typos and dead domains bounce, and bounces are what send a new domain to spam.
+  const undeliverable = await undeliverableAmong([...to, ...cc, ...bcc]);
+  if (undeliverable.size > 0) {
+    return {
+      ok: false,
+      message: `Not sent: ${[...undeliverable].map(([address, reason]) => `${address} (${reason})`).join(", ")}. Check the address.`,
+    };
+  }
+
   const signature = input.mailbox.signature?.trim();
   const fromName = input.mailbox.kind === "personal" ? input.mailbox.display_name : `${input.senderName} · ${input.mailbox.display_name}`;
   const footer = input.mailbox.outreach ? await outreachFooter(to[0]) : null;
@@ -247,7 +275,10 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       reply_to: input.mailbox.address,
       subject: input.subject.slice(0, 250) || "(no subject)",
       text: body,
-      html: input.mailbox.branded ? mailboxBrandedHtml(input.mailbox, input.text.trim(), signature ?? null, input.senderName, footer?.html) : textToHtml(body),
+      html: input.mailbox.outreach
+        ? letterHtml(signed, footer?.html ?? null)
+        : input.mailbox.branded
+          ? mailboxBrandedHtml(input.mailbox, input.text.trim(), signature ?? null, input.senderName, footer?.html) : textToHtml(body),
       ...(Object.keys(headers).length ? { headers } : {}),
     }),
   }).catch((error: unknown) => ({ ok: false, status: 0, text: async () => String(error) }) as Response);
@@ -293,6 +324,7 @@ export async function sendFromMailbox(input: SendInput): Promise<{ ok: true; id:
       attachments: stored,
       snippet: body.replace(/\s+/g, " ").slice(0, 180),
       message_id: resendId ? `<${resendId}@resend.dev>` : null,
+      resend_id: resendId,
       in_reply_to: input.inReplyTo?.message_id ?? null,
       thread_id: input.inReplyTo?.thread_id ?? input.inReplyTo?.id ?? id,
       read_at: new Date().toISOString(),

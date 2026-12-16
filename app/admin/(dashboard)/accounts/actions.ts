@@ -5,7 +5,9 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { requirePermission, recordAudit } from "@/lib/auth";
 import { PAYMENT_METHODS } from "@/lib/admin/billing";
+import { getMediaBucket } from "@/lib/db/cloudflare";
 
+const BILL_KEY = /^private\/bills\/[0-9a-f-]{36}\.(pdf|jpg|png|webp)$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function back(formData: FormData) {
@@ -61,10 +63,14 @@ export async function saveLedgerEntry(formData: FormData) {
     updated_at: new Date().toISOString(),
   };
 
+  // A bill uploaded with "Add from a bill" (or attached while editing).
+  const attachmentKey = String(formData.get("attachment_key") ?? "");
+  const attachment = BILL_KEY.test(attachmentKey) ? { attachment_key: attachmentKey, attachment_name: text("attachment_name", 160) } : {};
+
   const db = createClient();
   const { error } = UUID.test(id)
-    ? await db.from("ledger_entries").update(values).eq("id", id)
-    : await db.from("ledger_entries").insert({ ...values, created_by: actor.id });
+    ? await db.from("ledger_entries").update({ ...values, ...attachment }).eq("id", id)
+    : await db.from("ledger_entries").insert({ ...values, ...attachment, created_by: actor.id });
 
   if (error) redirect(flag(target, `error=${encodeURIComponent("Could not save. Has migration 0033 been run?")}`));
 
@@ -81,7 +87,10 @@ export async function deleteLedgerEntry(formData: FormData) {
   if (!UUID.test(id)) return;
 
   const db = createClient();
+  const { data: existing } = await db.from("ledger_entries").select("attachment_key").eq("id", id).maybeSingle();
   await db.from("ledger_entries").delete().eq("id", id);
+  const key = (existing as { attachment_key?: string | null } | null)?.attachment_key;
+  if (key && BILL_KEY.test(key)) await getMediaBucket().delete(key).catch(() => undefined);
   await recordAudit("delete", "ledger_entries", id);
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/accounts/ledger");

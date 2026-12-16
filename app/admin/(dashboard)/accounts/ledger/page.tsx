@@ -7,6 +7,7 @@ import PageHeader from "@/components/admin/page-header";
 import AccountsNav from "@/components/admin/accounts-nav";
 import Flash from "@/components/admin/flash";
 import LedgerForm from "@/components/admin/ledger-form";
+import BillScanner from "@/components/admin/bill-scanner";
 import ConfirmSubmit from "@/components/admin/confirm-submit";
 import { deleteLedgerEntry } from "../actions";
 
@@ -47,7 +48,7 @@ export default async function LedgerPage({
       <PageHeader
         stamp="ACCOUNTS"
         title="Income & expenses"
-        description="Your books: invoice payments come in automatically; add everything else here, including past years."
+        description="Your books: invoice payments and salaries marked paid come in automatically; add everything else here — by hand or from a bill."
       />
       <AccountsNav active="ledger" fy={fy} years={years} />
       <Flash
@@ -55,8 +56,19 @@ export default async function LedgerPage({
         error={searchParams.error ? decodeURIComponent(searchParams.error) : setupError ? "Manual entries need migration 0033_accounts.sql." : null}
       />
 
+      <details id="scan" className="mb-4 rounded-card border border-border bg-surface p-5">
+        <summary className="cursor-pointer font-display text-lg font-semibold text-ink-900">Add an expense from a bill (AI)</summary>
+        <p className="mt-2 text-sm text-text-primary/70">
+          Upload the vendor&apos;s PDF invoice or receipt. The AI fills in the vendor, GSTIN, bill number, date, amounts and category — you check them and
+          add the entry. The bill is kept with the entry for your CA.
+        </p>
+        <div className="mt-4">
+          <BillScanner redirectTo={here} />
+        </div>
+      </details>
+
       <details id="add" className="mb-6 rounded-card border border-border bg-surface p-5" open={rows.length === 0}>
-        <summary className="cursor-pointer font-display text-lg font-semibold text-ink-900">Add income or expense</summary>
+        <summary className="cursor-pointer font-display text-lg font-semibold text-ink-900">Add income or expense by hand</summary>
         <p className="mt-2 text-sm text-text-primary/70">
           Pick any date to back-fill earlier months or years. Keep the bill — your CA needs it for GST input credit.
         </p>
@@ -91,7 +103,8 @@ export default async function LedgerPage({
         </select>
         <select name="source" defaultValue={searchParams.source ?? ""} className={FILTER} aria-label="Source">
           <option value="">All sources</option>
-          <option value="invoice">Invoice payments</option>
+          <option value="invoice">Invoice payments (auto)</option>
+          <option value="payroll">Salaries paid (auto)</option>
           <option value="ledger">Manual entries</option>
         </select>
         <button type="submit" className="rounded-card bg-brand-700 px-4 py-2 text-sm font-medium text-text-inverse hover:bg-ink-900">
@@ -126,6 +139,9 @@ export default async function LedgerPage({
                   <p className="font-medium text-ink-900">
                     {row.party_name ?? row.description ?? row.category}
                     <span className="ml-2 rounded-full bg-canvas-warm px-2 py-0.5 text-[11px] font-normal text-text-primary/70">{row.category}</span>
+                    {row.source !== "ledger" && (
+                      <span className="ml-1 rounded-full bg-brand-700/10 px-2 py-0.5 text-[11px] font-normal text-brand-700">Auto</span>
+                    )}
                   </p>
                   <p className="text-xs text-text-primary/60">
                     {row.entry_date} · {PAYMENT_METHOD_LABELS[row.payment_method] ?? row.payment_method}
@@ -135,8 +151,9 @@ export default async function LedgerPage({
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className={`font-semibold ${row.entry_type === "income" ? "text-success" : "text-clay-500"}`}>
-                    {row.entry_type === "income" ? "+" : "−"} {formatMoney(row.amount, row.currency)}
+                  {/* A Payroll deduction is a negative expense: money kept, shown as +. */}
+                  <p className={`font-semibold ${(row.entry_type === "income") !== row.amount < 0 ? "text-success" : "text-clay-500"}`}>
+                    {(row.entry_type === "income") !== row.amount < 0 ? "+" : "−"} {formatMoney(Math.abs(row.amount), row.currency)}
                   </p>
                   <p className="text-xs text-text-primary/60">
                     {row.gst_amount > 0 ? `GST ${formatMoney(row.gst_amount, row.currency)}` : "no GST"}
@@ -148,9 +165,20 @@ export default async function LedgerPage({
                 <Link href={`/admin/billing/${row.document_id}`} className="mt-1 inline-block text-xs text-brand-700 underline">
                   Open invoice to edit this payment
                 </Link>
+              ) : row.source === "payroll" ? (
+                <Link href={`/admin/payroll?period=${row.period}`} className="mt-1 inline-block text-xs text-brand-700 underline">
+                  From Payroll · open {row.period} to edit
+                </Link>
               ) : (
                 <details className="mt-1">
-                  <summary className="cursor-pointer text-xs text-brand-700 underline">Edit</summary>
+                  <summary className="cursor-pointer text-xs text-brand-700 underline">
+                    Edit
+                    {row.attachment_key && (
+                      <a href={`/admin/accounts/bill/${row.id}`} target="_blank" rel="noreferrer" className="ml-3">
+                        View bill
+                      </a>
+                    )}
+                  </summary>
                   <div className="mt-3 rounded-card border border-border bg-canvas-warm/50 p-4">
                     <LedgerForm entry={row} redirectTo={here} />
                     <form action={deleteLedgerEntry} className="mt-3">

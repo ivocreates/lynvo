@@ -7,6 +7,8 @@ export const LEAD_STATUSES = [
   { value: "follow_up", label: "Follow-up", tone: "border-warning/40 bg-warning/10 text-warning" },
   { value: "meeting", label: "Meeting", tone: "border-brand-700/40 bg-brand-700/10 text-brand-700" },
   { value: "proposal", label: "Proposal sent", tone: "border-brand-700/40 bg-brand-700/15 text-brand-700" },
+  /** Parked: not ready now (budget, timing). Out of the call queue until someone picks it up again. */
+  { value: "on_hold", label: "On hold", tone: "border-sand-400/60 bg-sand-400/30 text-ink-900/70" },
   { value: "won", label: "Won", tone: "border-success/40 bg-success/10 text-success" },
   { value: "lost", label: "Lost", tone: "border-error/30 bg-error/5 text-error" },
 ] as const;

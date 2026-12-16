@@ -69,6 +69,7 @@ import {
   Wallet,
   Wrench,
   Zap,
+  ListTodo,
   Plus,
 } from "lucide-react";
 import { ROLE_RANK, type Role } from "@/lib/roles";
@@ -104,7 +105,7 @@ export const PINNED: NavItem[] = [
   { href: "/admin/growth/whatsapp", label: "WhatsApp", icon: MessageCircle, permission: "whatsapp", badge: "whatsapp", keywords: "chat messages" },
   { href: "/staff/calendar", label: "Calendar", icon: CalendarDays, keywords: "meetings schedule" },
   { href: "/staff/tasks", label: "My week", icon: ListChecks, keywords: "tasks todo" },
-  { href: "/admin/crm/today", label: "Call mode", icon: Zap, permission: "crm", badge: "followups", keywords: "calls follow-ups dial" },
+  { href: "/admin/crm/list", label: "My call list", icon: ListTodo, permission: "crm", badge: "followups", keywords: "calls follow-ups leads markers on hold deal done" },
 ];
 
 export const GROUPS: NavGroup[] = [
@@ -113,6 +114,7 @@ export const GROUPS: NavGroup[] = [
     label: "Sales & CRM",
     icon: Megaphone,
     items: [
+      { href: "/admin/crm/today", label: "Call mode (one at a time)", icon: Zap, permission: "crm", keywords: "calls follow-ups dial" },
       { href: "/admin/crm", label: "Pipeline", icon: KanbanSquare, permission: "crm", keywords: "board stages" },
       { href: "/admin/crm/leads", label: "Leads", icon: PhoneCall, permission: "crm", keywords: "prospects" },
       { href: "/admin/growth/lists", label: "Call lists (Excel)", icon: FileSpreadsheet, permission: "call_lists", keywords: "excel sheet upload markers calling csv" },

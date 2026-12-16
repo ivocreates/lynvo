@@ -2,7 +2,11 @@ import SectionStamp from "@/components/ui/section-stamp";
 import ContactForm from "@/components/contact/contact-form";
 import { getFaqs, getServices, getSiteSettings, getSocialLinks, settingsMap } from "@/lib/queries";
 
-export const metadata = { title: "Contact" };
+export const metadata = {
+  title: "Contact",
+  description: "Tell us about your project: websites, branding, software or security. We reply within one working day.",
+  alternates: { canonical: "/contact" },
+};
 
 const ENQUIRY_TYPES = ["project", "quote", "careers", "general"];
 

@@ -21,6 +21,7 @@ import {
   FileSpreadsheet,
   MailPlus,
   HardDrive,
+  ListTodo,
 } from "lucide-react";
 import { ROLE_RANK, type Role } from "@/lib/roles";
 import type { Permission } from "@/lib/permissions";
@@ -40,6 +41,7 @@ export const STAFF_NAV: StaffNavItem[] = [
   { key: "week", href: "/staff/tasks", label: "My week", icon: ListChecks },
   { key: "mail", href: "/staff/mail", label: "Mail", icon: Mail },
   { key: "calendar", href: "/staff/calendar", label: "Calendar", icon: CalendarDays },
+  { key: "list", href: "/admin/crm/list", label: "My call list", icon: ListTodo, permission: "crm" },
   { key: "calls", href: "/admin/crm/today", label: "Call mode", icon: PhoneCall, permission: "crm" },
   { key: "assistant", href: "/admin/crm/assistant", label: "AI assistant", icon: Sparkles, permission: "crm" },
   { key: "pipeline", href: "/admin/crm", label: "Leads pipeline", icon: KanbanSquare, permission: "crm" },
@@ -62,7 +64,7 @@ export const STAFF_NAV: StaffNavItem[] = [
 
 /** What comes first for each kind of job. Anything not listed keeps its default order after these. */
 const WORKSPACE_ORDER: Record<Workspace, string[]> = {
-  marketing: ["home", "calls", "lists", "whatsapp", "mail", "pipeline", "finder", "prospects", "social", "assistant", "deals", "drive", "calendar", "week", "pay"],
+  marketing: ["home", "list", "calls", "lists", "whatsapp", "mail", "pipeline", "finder", "prospects", "social", "assistant", "deals", "drive", "calendar", "week", "pay"],
   design: ["home", "week", "calendar", "documents", "pay"],
   development: ["home", "week", "calendar", "documents", "pay"],
   operations: ["home", "team", "calendar", "week", "pay"],

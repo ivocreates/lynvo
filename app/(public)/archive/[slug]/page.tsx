@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   return {
     title: project.seo_title || project.title,
     description: project.seo_description || project.excerpt || undefined,
+    alternates: { canonical: `/archive/${project.slug}` },
     openGraph: project.image_url ? { images: [project.image_url] } : undefined,
   };
 }

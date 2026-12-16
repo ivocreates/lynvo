@@ -57,7 +57,7 @@ export default async function AccountsOverviewPage({ searchParams }: { searchPar
       <PageHeader
         stamp="ACCOUNTS"
         title={`Accounts · ${fyLabel(fy)}`}
-        description={`1 April ${fy} – 31 March ${fy + 1} (${ayLabel(fy)}). Invoice payments are included automatically.`}
+        description={`1 April ${fy} – 31 March ${fy + 1} (${ayLabel(fy)}). Invoice payments and salaries marked paid are included automatically.`}
         action={{ href: `/admin/accounts/ledger?fy=${fy}#add`, label: "Add income / expense" }}
       />
       <AccountsNav active="overview" fy={fy} years={[...new Set(years)].sort()} />

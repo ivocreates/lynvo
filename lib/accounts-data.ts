@@ -1,11 +1,12 @@
 import "server-only";
 
 import { createClient } from "@/lib/db/server";
-import { INVOICE_INCOME_CATEGORY, fyRange } from "@/lib/accounts";
+import { INVOICE_INCOME_CATEGORY, PAYROLL_CATEGORY, fyRange } from "@/lib/accounts";
+import { PAY_KIND_LABELS } from "@/lib/company";
 
 export type LedgerRow = {
   id: string;
-  source: "ledger" | "invoice";
+  source: "ledger" | "invoice" | "payroll";
   entry_type: "income" | "expense";
   entry_date: string;
   category: string;
@@ -22,19 +23,33 @@ export type LedgerRow = {
   bill_number: string | null;
   /** For invoice payments: the billing document to link to. */
   document_id?: string;
+  /** For salary payments: the pay month, to link to /admin/payroll. */
+  period?: string;
+  /** For manual entries: the uploaded bill in R2 (private/bills/...). */
+  attachment_key?: string | null;
+  attachment_name?: string | null;
 };
+
+/** The day pay actually went out: the pay date if it is set and not later than when it was marked paid. */
+export function payrollPaidOn(row: { pay_date?: string | null; paid_at?: string | null; period?: string | null }) {
+  const marked = row.paid_at ? String(row.paid_at).slice(0, 10) : null;
+  const planned = row.pay_date ? String(row.pay_date).slice(0, 10) : null;
+  if (planned && (!marked || planned <= marked)) return planned;
+  return marked ?? (row.period ? `${row.period}-01` : null);
+}
 
 export type InvoiceIssued = { id: string; number: string; issue_date: string; client_name: string; client_gstin: string | null; subtotal: number; discount_amount: number; tax_amount: number; total: number; currency: string };
 
 /**
- * Everything for a financial year: manual ledger entries plus invoice payments
- * (as income). GST collected on a payment is the invoice's tax share of it.
+ * Everything for a financial year: manual ledger entries, invoice payments
+ * (as income) and salaries marked paid in Payroll (as expenses). GST collected
+ * on a payment is the invoice's tax share of it.
  */
 export async function loadFinancialYear(fy: number) {
   const { start, end } = fyRange(fy);
   const db = createClient();
 
-  const [ledger, payments, invoices] = await Promise.all([
+  const [ledger, payments, invoices, payroll] = await Promise.all([
     db.from("ledger_entries").select("*").gte("entry_date", start).lte("entry_date", end).order("entry_date", { ascending: false }),
     db
       .from("billing_payments")
@@ -50,6 +65,16 @@ export async function loadFinancialYear(fy: number) {
       .gte("issue_date", start)
       .lte("issue_date", end)
       .order("issue_date"),
+    // The accounts permission can read every person's pay. Filtered to the
+    // year below, because the paid date is worked out per row.
+    db
+      .from("payroll_entries")
+      .select("id, user_id, period, kind, label, amount, currency, pay_date, paid_at, reference, profiles(display_name)")
+      .eq("status", "paid")
+      // A month's pay can go out a little after the month ends (and, rarely, early).
+      .gte("period", `${fy - 1}-10`)
+      .lte("period", `${fy + 1}-03`)
+      .order("period", { ascending: false }),
   ]);
 
   const rows: LedgerRow[] = ((ledger.data ?? []) as Record<string, any>[]).map((row) => ({
@@ -69,6 +94,8 @@ export async function loadFinancialYear(fy: number) {
     payment_method: row.payment_method,
     reference: row.reference,
     bill_number: row.bill_number,
+    attachment_key: row.attachment_key ?? null,
+    attachment_name: row.attachment_name ?? null,
   }));
 
   for (const row of (payments.data ?? []) as Record<string, any>[]) {
@@ -93,6 +120,33 @@ export async function loadFinancialYear(fy: number) {
       reference: row.reference,
       bill_number: doc.number ?? null,
       document_id: doc.id,
+    });
+  }
+
+  for (const row of (payroll.data ?? []) as Record<string, any>[]) {
+    const paidOn = payrollPaidOn(row);
+    if (!paidOn || paidOn < start || paidOn > end) continue;
+    const kindLabel = PAY_KIND_LABELS[row.kind] ?? row.kind;
+    // A deduction lowers what was paid out, so it counts against salary cost.
+    const sign = row.kind === "deduction" ? -1 : 1;
+    rows.push({
+      id: row.id,
+      source: "payroll",
+      entry_type: "expense",
+      entry_date: paidOn,
+      category: PAYROLL_CATEGORY,
+      party_name: row.profiles?.display_name ?? null,
+      party_gstin: null,
+      description: row.label ?? `${kindLabel} · ${row.period}`,
+      amount: sign * Number(row.amount),
+      gst_amount: 0,
+      gst_rate: 0,
+      tds_amount: 0,
+      currency: row.currency ?? "INR",
+      payment_method: "bank_transfer",
+      reference: row.reference ?? null,
+      bill_number: null,
+      period: row.period,
     });
   }
 

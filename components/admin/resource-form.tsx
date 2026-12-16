@@ -79,8 +79,13 @@ function Field({
           {field.label}
           {field.required && <span className="text-error"> *</span>}
         </label>
-        <MarkdownEditor name={field.name} defaultValue={defaultValue} invalid={Boolean(error)} describedBy={describedBy} />
-        {error && <p id={`${field.name}-error`} className="mt-1 text-xs text-error">{error}</p>}
+        <MarkdownEditor name={field.name} defaultValue={defaultValue} invalid={Boolean(error)} describedBy={describedBy} ai={field.ai} />
+        {field.help && !error && (
+          <p id={`${field.name}-help`} className="mt-1 text-xs text-text-primary/60">
+            {field.help}
+          </p>
+        )}
+        {error &&<p id={`${field.name}-error`} className="mt-1 text-xs text-error">{error}</p>}
       </div>
     );
   }

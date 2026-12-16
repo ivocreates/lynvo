@@ -1,7 +1,7 @@
 import ContactForm from "@/components/contact/contact-form";
 import { getServices, getSiteSettings, settingsMap } from "@/lib/queries";
 
-export const metadata = { title: "Contact", description: "Book a free consultation about custom software or a security assessment." };
+export const metadata = { title: "Contact", description: "Book a free consultation about custom software or a security assessment.", alternates: { canonical: "/contact" } };
 
 const BUDGETS = ["Under ₹50,000", "₹50,000 – ₹1,50,000", "₹1,50,000 – ₹5,00,000", "₹5,00,000+", "Not sure yet"];
 

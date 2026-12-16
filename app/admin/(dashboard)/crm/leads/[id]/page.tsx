@@ -54,7 +54,7 @@ export default async function LeadPage({
   searchParams,
 }: {
   params: { id: string };
-  searchParams: { created?: string; saved?: string; logged?: string; converted?: string; duplicate?: string; clash?: string; error?: string };
+  searchParams: { created?: string; saved?: string; logged?: string; converted?: string; duplicate?: string; clash?: string; error?: string; why?: string };
   // saved=meeting after booking a meeting; error=deal|meeting|email|send from deal-actions.
 }) {
   const profile = await requirePermission("crm");
@@ -201,7 +201,9 @@ export default async function LeadPage({
             ? `This business is already in the CRM${{ phone: " (same phone number)", email: " (same email)", domain: " (same website)", name: " (same name and town)" }[searchParams.duplicate] ?? ""}, so you've been taken to the existing lead. Any new details were added to it.`
             : searchParams.clash
               ? "Saved, but another lead has the same phone, email or website. Merge them in Leads → Data & duplicates."
-              : (searchParams.error && DEAL_ERRORS[searchParams.error]) || errorText(searchParams.error)
+              : (searchParams.error === "mailbox" && searchParams.why ? searchParams.why.slice(0, 400) : null) ||
+                (searchParams.error && DEAL_ERRORS[searchParams.error]) ||
+                errorText(searchParams.error)
         }
       />
 

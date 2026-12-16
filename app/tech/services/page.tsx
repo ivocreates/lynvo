@@ -5,6 +5,7 @@ import { TECH_PROCESS, techHref } from "@/lib/tech-site";
 export const metadata = {
   title: "Services",
   description: "Custom business software, web applications, AI automation, integrations and cybersecurity for small businesses.",
+  alternates: { canonical: "/services" },
 };
 
 export default async function TechServicesPage() {

@@ -115,12 +115,12 @@ export default async function StaffHomePage() {
         <section className="mt-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Stat label="Calls today" value={sales.calls} href="/admin/crm/today" />
-            <Stat label="Follow-ups due" value={sales.followUps} href="/admin/crm/today" tone={sales.followUps ? "text-warning" : "text-ink-900"} />
+            <Stat label="Follow-ups due" value={sales.followUps} href="/admin/crm/list?tab=due" tone={sales.followUps ? "text-warning" : "text-ink-900"} />
             <Stat label="Meetings this week" value={sales.meetings} href="/staff/calendar" />
             <Stat label="Won this month" value={sales.won} href="/admin/crm/deals" tone="text-success" />
           </div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <Action href="/admin/crm/today" icon={PhoneCall} label="Start calling" primary />
+            <Action href="/admin/crm/list" icon={PhoneCall} label="Open my call list" primary />
             <Action href="/admin/crm/assistant" icon={Sparkles} label="AI: add leads / log calls" />
             <Action href="/staff/pay" icon={Wallet} label={sales.commission ? `Commission ${formatMoney(sales.commission, "INR")}` : "My earnings"} />
           </div>

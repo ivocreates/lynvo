@@ -7,7 +7,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/db/server";
 import { recordAudit, requirePermission } from "@/lib/auth";
 import { sendEmail } from "@/lib/email";
-import { mailboxFor, sendFromMailbox } from "@/lib/mail";
+import { mailboxFor, mailboxesFor, sendFromMailbox } from "@/lib/mail";
 import { getAppUrl } from "@/lib/env";
 import { istToIso } from "@/lib/calendar";
 import { PROJECT_STAGE_VALUES, REFERRAL_STATUS_VALUES, REFERRER_TYPE_VALUES, isIsoDate } from "@/lib/company";
@@ -144,7 +144,10 @@ export async function sendLeadEmail(formData: FormData) {
   if ((await suppressedAmong([to])).size > 0) redirect(`/admin/crm/leads/${id}?error=optout#outreach`);
 
   // From a LYNVO mailbox (sales@, hello@, your own) when one is picked: the reply lands in Mail.
-  const mailbox = formData.get("mailbox_id") ? await mailboxFor(actor, String(formData.get("mailbox_id"))) : null;
+  // With none picked, a sales (outreach) mailbox is used, so the email carries the opt-out link,
+  // postal address and List-Unsubscribe header that keep sales mail out of spam.
+  const picked = formData.get("mailbox_id") ? await mailboxFor(actor, String(formData.get("mailbox_id"))) : null;
+  const mailbox = picked ?? (await mailboxesFor(actor)).find((box) => box.outreach) ?? null;
   let sent: boolean;
   let failure = "send";
   if (mailbox) {
@@ -158,7 +161,7 @@ export async function sendLeadEmail(formData: FormData) {
       text: body,
     });
     sent = result.ok;
-    if (!result.ok) failure = "mailbox";
+    if (!result.ok) failure = `mailbox&why=${encodeURIComponent(result.message)}`;
   } else {
     sent = await sendEmail({ to, subject, text: body, replyTo: actor.email });
   }

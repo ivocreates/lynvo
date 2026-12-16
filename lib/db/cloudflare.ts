@@ -43,6 +43,8 @@ export interface R2Binding {
 /** Workers AI (the `[ai]` binding). */
 export interface AiBinding {
   run(model: string, input: Record<string, unknown>): Promise<unknown>;
+  /** Converts PDFs, images and office files to Markdown (text layer for PDFs; a vision model for images). */
+  toMarkdown?(files: { name: string; blob: Blob }[] | { name: string; blob: Blob }): Promise<unknown>;
 }
 
 declare global {

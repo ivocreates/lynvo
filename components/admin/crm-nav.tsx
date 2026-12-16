@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 
 const LINKS = [
+  { key: "list", href: "/admin/crm/list", label: "My call list" },
   { key: "today", href: "/admin/crm/today", label: "Call mode" },
   { key: "assistant", href: "/admin/crm/assistant", label: "✨ AI assistant" },
   { key: "pipeline", href: "/admin/crm", label: "Pipeline" },

@@ -22,7 +22,10 @@ Plain how-tos for people using LYNVO OS. Safe to send as they are.
 | [GETTING-STARTED.md](team/GETTING-STARTED.md) | Everyone: the menu, Ctrl+K, house rules |
 | [MAIL.md](team/MAIL.md) | Everyone: the inbox, search, shortcuts |
 | [LEADS-AND-CLIENTS.md](team/LEADS-AND-CLIENTS.md) | Sales and billing: lead filters, Excel import, duplicates, client bills and reminders |
+| [ACCOUNTS.md](team/ACCOUNTS.md) | Accounts: automatic income and salary entries, adding expenses from a PDF bill |
+| [MY-CALL-LIST.md](team/MY-CALL-LIST.md) | Sales and marketing: the call list with markers (called, follow up, on hold, deal done…) |
 | [CALL-LISTS.md](team/CALL-LISTS.md) | Whoever calls through Excel sheets |
+| [BLOG-WRITING.md](team/BLOG-WRITING.md) | Whoever writes blog posts: AI grammar fix, improve, extend, SEO fields |
 | [WHATSAPP.md](team/WHATSAPP.md) | Whoever answers WhatsApp |
 | [PROSPECTING.md](team/PROSPECTING.md) | Lead finder, research, cold email sequences |
 | [INTERNATIONAL_OUTREACH.md](team/INTERNATIONAL_OUTREACH.md) | Reaching clients abroad |

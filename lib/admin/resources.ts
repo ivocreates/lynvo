@@ -31,6 +31,8 @@ export interface FieldConfig {
   inList?: boolean;
   /** Storage folder for "image" fields. */
   folder?: "team" | "blog" | "projects" | "services" | "media";
+  /** Markdown fields: show the AI writing help (fix grammar, improve, extend, SEO fields). */
+  ai?: boolean;
   aspect?: "landscape" | "square";
   /** Load options at render time from this table (label/slug rows). */
   optionsFrom?: "work_categories";
@@ -188,7 +190,7 @@ export const RESOURCES: ResourceConfig[] = [
       { name: "slug", label: "Slug", type: "slug", required: true, inList: true },
       { name: "status", label: "Status", type: "select", required: true, options: STATUS_OPTIONS, inList: true },
       { name: "excerpt", label: "Excerpt", type: "textarea" },
-      { name: "content", label: "Content", type: "markdown" },
+      { name: "content", label: "Content", type: "markdown", ai: true, help: "Write in your own words, then use ✨ AI writing help to fix grammar, improve the wording or extend it." },
       { name: "tags", label: "Tags", type: "tags" },
       { name: "cover_image_url", label: "Cover image", type: "image", folder: "blog", help: "Shown at the top of the post and on the blog list. 1600×900 works best." },
       { name: "published_at", label: "Publish date", type: "datetime", inList: true, help: "Set automatically when you publish without a date." },

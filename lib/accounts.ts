@@ -37,6 +37,9 @@ export const INCOME_CATEGORIES = [
 /** Billing payments appear in reports under this category. */
 export const INVOICE_INCOME_CATEGORY = "Invoice payments";
 
+/** Pay marked "Paid" in Payroll appears in reports under this category. */
+export const PAYROLL_CATEGORY = "Salaries & stipends";
+
 export const GST_RATES = [0, 5, 12, 18, 28];
 
 /** Indian financial year that contains a date: FY 2026 = 1 Apr 2026 – 31 Mar 2027. */

@@ -104,6 +104,7 @@ export default async function MailMessagePage({ params, searchParams }: { params
     snippet: entry.snippet ?? "",
     attachments: entry.attachments.map((file, index) => ({ index, key: file.key, filename: file.filename, size: file.size })),
     wasUnread: unreadIds.includes(entry.id),
+    delivery: entry.direction === "out" && entry.delivery_status ? { status: entry.delivery_status, detail: entry.delivery_detail ?? null } : null,
   }));
 
   return (

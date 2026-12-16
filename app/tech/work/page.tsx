@@ -2,7 +2,7 @@ import { getProjects } from "@/lib/queries";
 import { techHref } from "@/lib/tech-site";
 import WorkPending from "@/components/work/work-pending";
 
-export const metadata = { title: "Work", description: "Software and security projects delivered by LYNVO Tech." };
+export const metadata = { title: "Work", description: "Software and security projects delivered by LYNVO Tech.", alternates: { canonical: "/work" } };
 
 export default async function TechWorkPage() {
   const projects = await getProjects("tech");

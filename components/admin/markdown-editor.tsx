@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Bold, Heading2, ImagePlus, Italic, Link2, List, Loader2, Quote } from "lucide-react";
+import { Bold, Heading2, ImagePlus, Italic, Link2, List, Loader2, Quote, Sparkles } from "lucide-react";
 import { uploadImageAction } from "@/app/admin/(dashboard)/media/actions";
 import Markdown from "@/components/ui/markdown";
+import BlogAiPanel from "./blog-ai-panel";
 
 /** Markdown textarea with a toolbar, image upload into the text, and a live preview. */
 export default function MarkdownEditor({
@@ -12,12 +13,15 @@ export default function MarkdownEditor({
   folder = "blog",
   describedBy,
   invalid,
+  ai = false,
 }: {
   name: string;
   defaultValue: string;
   folder?: "blog" | "projects" | "services" | "media";
   describedBy?: string;
   invalid?: boolean;
+  /** Show "AI writing help" (blog posts). */
+  ai?: boolean;
 }) {
   const [value, setValue] = useState(defaultValue);
   const [tab, setTab] = useState<"write" | "preview">("write");
@@ -25,6 +29,16 @@ export default function MarkdownEditor({
   const [message, setMessage] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const hidden = useRef<HTMLInputElement>(null);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [selection, setSelection] = useState<{ start: number; end: number } | null>(null);
+
+  function trackSelection() {
+    const element = area.current;
+    if (!element) return;
+    const { selectionStart: start, selectionEnd: end } = element;
+    setSelection(end - start > 3 && value.slice(start, end).trim() ? { start, end } : null);
+  }
 
   /** Wraps the selection (or inserts at the cursor) and keeps focus in the editor. */
   function insert(before: string, after = "", placeholder = "") {
@@ -81,7 +95,7 @@ export default function MarkdownEditor({
 
   return (
     <div className={`mt-1 overflow-hidden rounded-card border bg-surface ${invalid ? "border-error" : "border-border"}`}>
-      <input type="hidden" name={name} value={value} />
+      <input ref={hidden} type="hidden" name={name} value={value} />
       <div className="flex flex-wrap items-center gap-1 border-b border-border px-2 py-1">
         <div className="mr-2 flex rounded border border-border text-xs">
           {(["write", "preview"] as const).map((entry) => (
@@ -113,11 +127,24 @@ export default function MarkdownEditor({
         <button type="button" className={tool} onClick={() => insert("> ", "", "Quote")} disabled={tab === "preview"} aria-label="Quote">
           <Quote aria-hidden="true" className="h-4 w-4" />
         </button>
+        {ai && (
+          <button
+            type="button"
+            onClick={() => {
+              setAiOpen((open) => !open);
+              setTab("write");
+            }}
+            aria-expanded={aiOpen}
+            className={`ml-auto inline-flex items-center gap-1.5 rounded-card border px-3 py-1 text-xs font-medium ${aiOpen ? "border-brand-700 bg-brand-700/10 text-brand-700" : "border-border text-ink-900 hover:border-brand-700"}`}
+          >
+            <Sparkles aria-hidden="true" className="h-3.5 w-3.5" /> AI writing help
+          </button>
+        )}
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
           disabled={busy || tab === "preview"}
-          className="ml-auto inline-flex items-center gap-1.5 rounded-card bg-brand-700 px-3 py-1 text-xs font-medium text-text-inverse hover:bg-ink-900 disabled:opacity-60"
+          className={`${ai ? "" : "ml-auto "}inline-flex items-center gap-1.5 rounded-card bg-brand-700 px-3 py-1 text-xs font-medium text-text-inverse hover:bg-ink-900 disabled:opacity-60`}
         >
           {busy ? <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus aria-hidden="true" className="h-3.5 w-3.5" />}
           {busy ? "Uploading..." : "Insert image"}
@@ -132,11 +159,28 @@ export default function MarkdownEditor({
         />
       </div>
 
+      {ai && aiOpen && (
+        <BlogAiPanel
+          value={value}
+          setValue={(next) => {
+            setValue(next);
+            setSelection(null);
+          }}
+          getSelection={() => selection}
+          form={() => hidden.current?.form ?? null}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
+
       {tab === "write" ? (
         <textarea
           ref={area}
           value={value}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setSelection(null);
+          }}
+          onSelect={trackSelection}
           onDrop={(event) => {
             if (event.dataTransfer.files?.length) {
               event.preventDefault();

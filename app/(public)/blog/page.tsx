@@ -2,7 +2,11 @@ import Link from "next/link";
 import SectionStamp from "@/components/ui/section-stamp";
 import { getBlogPosts } from "@/lib/queries";
 
-export const metadata = { title: "Blog" };
+export const metadata = {
+  title: "Blog: Websites, Branding, Software & Security Guides",
+  description: "Practical guides from LYNVO on websites, branding, SEO, custom software and cybersecurity for small and growing businesses in India and worldwide.",
+  alternates: { canonical: "/blog" },
+};
 
 function formatDate(value: string) {
   return new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -16,7 +20,7 @@ export default async function BlogPage() {
       <SectionStamp label="BLOG" />
       <div className="grid gap-8 lg:grid-cols-[1fr_0.75fr] lg:items-end">
         <div>
-          <h1 className="font-display text-3xl font-semibold text-ink-900 sm:text-4xl">Thinking</h1>
+          <h1 className="font-display text-3xl font-semibold text-ink-900 sm:text-4xl">Guides for growing your business online</h1>
           <p className="mt-4 max-w-2xl text-text-primary/80">
             Notes, launches, and technical thinking from the studio.
           </p>

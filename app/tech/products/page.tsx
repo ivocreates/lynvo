@@ -8,6 +8,7 @@ import Markdown from "@/components/ui/markdown";
 export const metadata = {
   title: "Solutions for small businesses",
   description: "Billing and inventory, bookings, customer portals, staff apps, AI assistants and dashboards — tailored to your business.",
+  alternates: { canonical: "/products" },
 };
 
 export default async function TechSolutionsPage() {

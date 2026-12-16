@@ -59,14 +59,15 @@ These apply to everyone sending to them, and decide whether we land in the inbox
 
 ## DNS fixes needed now (Cloudflare → DNS)
 
-Checked on 12 December 2026:
+Checked on 17 December 2026:
 
-- **lynvo.tech has two DMARC records.** Receivers treat two as an error, the same as having none.
-  One of them also starts with an invisible character before `v=DMARC1`. Delete both `_dmarc`
-  TXT records and add one:
-  `v=DMARC1; p=none; rua=mailto:contact@lynvo.tech; adkim=r; aspf=r`
-- **lynvo.studio has no DMARC record.** Add TXT `_dmarc` with:
-  `v=DMARC1; p=none; rua=mailto:contact@lynvo.tech; adkim=r; aspf=r`
+- **Both DMARC records start with a backtick** (the code-formatting mark was pasted along with
+  the value), so receivers ignore them and the domains count as having no DMARC. Fix steps:
+  [SETUP-CHECKLIST.md → 2c](SETUP-CHECKLIST.md#2c-fix-dmarc-5-minutes-still-broken-this-is-why-mail-lands-in-spam).
+  The Content must start with the letter v, with nothing before it:
+
+      v=DMARC1; p=none; rua=mailto:contact@lynvo.tech; adkim=r; aspf=r
+
 - After 2–4 weeks of clean reports, change `p=none` to `p=quarantine` on both.
 - SPF on the root (`include:_spf.mx.cloudflare.net`), Resend SPF on `send.` and Resend DKIM are
   in place on both domains. Nothing to change there.

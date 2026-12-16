@@ -6,6 +6,7 @@ import { getJobOpenings, getSiteSettings, settingsMap } from "@/lib/queries";
 export const metadata = {
   title: "Careers",
   description: "Open roles and internships at LYNVO — developers, designers, strategists, and security analysts.",
+  alternates: { canonical: "/careers" },
 };
 
 const TYPE_LABELS: Record<string, string> = {

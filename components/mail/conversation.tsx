@@ -24,6 +24,16 @@ export type ConversationMessage = {
   snippet: string;
   attachments: (ForwardFile & { index: number })[];
   wasUnread: boolean;
+  /** Sent mail: what Resend reported (migration 0016). */
+  delivery?: { status: string; detail: string | null } | null;
+};
+
+const DELIVERY: Record<string, { label: string; tone: string }> = {
+  delivered: { label: "Delivered", tone: "border-success/40 bg-success/10 text-success" },
+  delayed: { label: "Delayed", tone: "border-warning/40 bg-warning/10 text-warning" },
+  bounced: { label: "Bounced: not delivered", tone: "border-error/40 bg-error/10 text-error" },
+  complained: { label: "Marked as spam by recipient", tone: "border-error/40 bg-error/10 text-error" },
+  failed: { label: "Failed to send", tone: "border-error/40 bg-error/10 text-error" },
 };
 
 type Draft = { to: string; cc?: string; subject: string; body: string };
@@ -225,6 +235,13 @@ export default function Conversation({
                 </header>
                 {expanded && (
                   <div className="mt-3 sm:pl-12">
+                    {message.delivery && DELIVERY[message.delivery.status] && (
+                      <p className={`mb-3 rounded-card border px-3 py-2 text-xs ${DELIVERY[message.delivery.status].tone}`}>
+                        <span className="font-semibold">{DELIVERY[message.delivery.status].label}</span>
+                        {message.delivery.detail ? ` · ${message.delivery.detail}` : ""}
+                        {message.delivery.status === "bounced" && " The address is now on the do-not-contact list; find a correct one before writing again."}
+                      </p>
+                    )}
                     {message.html ? (
                       <MailBody html={message.html} title={`Message from ${message.fromAddress}`} />
                     ) : (

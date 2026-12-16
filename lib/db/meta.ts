@@ -684,6 +684,8 @@ export const TABLES: Record<string, TableMeta> = {
       "payment_method": "text",
       "reference": "text",
       "bill_number": "text",
+      "attachment_key": "text",
+      "attachment_name": "text",
       "client_id": "text",
       "created_by": "text",
       "created_at": "text",
@@ -1283,7 +1285,10 @@ export const TABLES: Record<string, TableMeta> = {
         "starred": "bool",
         "sent_by": "text",
         "received_at": "text",
-        "created_at": "text"
+        "created_at": "text",
+        "resend_id": "text",
+        "delivery_status": "text",
+        "delivery_detail": "text"
       },
       "relations": {
         "mailbox_id": "mailboxes",

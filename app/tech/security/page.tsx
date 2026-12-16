@@ -4,6 +4,7 @@ import { SECURITY_SERVICES, techHref } from "@/lib/tech-site";
 export const metadata = {
   title: "Cybersecurity",
   description: "VAPT, security audits, hardening and monitoring for small-business websites, apps and cloud.",
+  alternates: { canonical: "/security" },
 };
 
 const STEPS = [

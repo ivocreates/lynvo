@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
           row.currency,
           row.payment_method,
           row.reference ?? "",
-          row.source === "invoice" ? "LYNVO invoice payment" : "Manual entry",
+          row.source === "invoice" ? "LYNVO invoice payment" : row.source === "payroll" ? "Payroll (salary paid)" : row.attachment_key ? "Manual entry (bill attached)" : "Manual entry",
         ]),
     ];
   }

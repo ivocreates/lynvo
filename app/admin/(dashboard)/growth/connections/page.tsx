@@ -338,6 +338,11 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               <Ext href="https://dev.to/settings/extensions">dev.to → Settings → Extensions</Ext> → &ldquo;DEV Community API Keys&rdquo; → generate.
             </li>
             <li>
+              <strong>Resend delivery events</strong>: bounced and spam-complaint addresses go on the do-not-contact list automatically, and Mail shows
+              Delivered / Bounced on every sent email. <Ext href="https://resend.com/webhooks">Resend → Webhooks</Ext> → Add endpoint{" "}
+              <code>https://app.lynvo.studio/api/webhooks/resend</code>, tick all email events, then paste the signing secret (whsec_…) here.
+            </li>
+            <li>
               <strong>Reoon</strong>: checks an email address exists before a sequence sends to it (protects your domain&apos;s reputation). Free daily checks.{" "}
               <Ext href="https://emailverifier.reoon.com/">emailverifier.reoon.com</Ext> → API → create key.
             </li>
@@ -349,6 +354,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
               { name: "HUNTER_API_KEY", label: "Hunter API key", secret: true },
               { name: "REOON_API_KEY", label: "Reoon API key", secret: true },
               { name: "DEVTO_API_KEY", label: "dev.to API key", secret: true },
+              { name: "RESEND_WEBHOOK_SECRET", label: "Resend webhook signing secret", secret: true },
             ]}
           />
         </section>

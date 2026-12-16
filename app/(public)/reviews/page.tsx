@@ -3,7 +3,11 @@ import SectionStamp from "@/components/ui/section-stamp";
 import ArchiveCard from "@/components/ui/archive-card";
 import { getReviews } from "@/lib/queries";
 
-export const metadata = { title: "Reviews" };
+export const metadata = {
+  title: "Reviews",
+  description: "What clients say about working with LYNVO on websites, branding and software.",
+  alternates: { canonical: "/reviews" },
+};
 
 export default async function ReviewsPage() {
   const reviews = await getReviews();

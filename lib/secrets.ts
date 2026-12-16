@@ -33,6 +33,7 @@ export const SECRET_NAMES = [
   "HUNTER_API_KEY",
   "REOON_API_KEY",
   "DEVTO_API_KEY",
+  "RESEND_WEBHOOK_SECRET",
 ] as const;
 export type SecretName = (typeof SECRET_NAMES)[number];
 export const isSecretName = (value: string): value is SecretName => (SECRET_NAMES as readonly string[]).includes(value);

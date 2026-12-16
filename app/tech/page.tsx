@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getProjects, getServices, getSiteSettings, settingsMap } from "@/lib/queries";
 import { SECURITY_SERVICES, TECH_PROCESS, TECH_SOLUTIONS, studioHref, techHref } from "@/lib/tech-site";
 
+export const metadata = { alternates: { canonical: "/" } };
+
 export default async function TechHomePage() {
   const [services, projects, settingsRows] = await Promise.all([getServices("tech"), getProjects("tech"), getSiteSettings()]);
   const settings = settingsMap(settingsRows);

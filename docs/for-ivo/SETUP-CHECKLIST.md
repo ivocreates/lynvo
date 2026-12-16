@@ -9,23 +9,23 @@ check each one, so you rarely need the terminal.
 **Time:** about 2–3 hours in total, spread over a few days (Meta and Google can take a day to
 approve things).
 
-| #  | What                                                                        | Time              | Needed for                 |
-| -- | --------------------------------------------------------------------------- | ----------------- | -------------------------- |
-| 1  | [Domains &amp; DNS](#1-domains-nameservers-and-dns)                          | 10 min            | Everything (mostly done)   |
-| 2  | [Email: receive, send, not spam](#2-email-receive-send-and-stay-out-of-spam) | 20 min            | Mail, sequences            |
-| 3  | [Who gets access to what](#3-who-gets-access-to-what)                        | 15 min            | The team                   |
-| 4  | [WhatsApp Business API](#4-whatsapp-business-api-meta)                       | 45 min + approval | WhatsApp inbox, broadcasts |
-| 5  | [Facebook &amp; Instagram](#5-facebook--instagram-publishing)                | 15 min            | Social studio              |
-| 6  | [Google Drive](#6-google-drive-company-files)                                | 15 min            | Company Drive              |
-| 7  | [Cold email &amp; prospecting](#7-cold-email-prospecting-and-sequences)      | 20 min            | Prospects & sequences      |
-| 8  | [Call lists](#8-call-lists-from-excel)                                       | 5 min             | The marketing team         |
-| 9  | [Telegram](#9-telegram-channel-optional)                                     | 5 min             | Optional                   |
-| 10 | [Phone (Twilio)](#10-phone-menu-ai-receptionist-click-to-call-optional)      | 30 min            | Optional                   |
-| 11 | [Google Search, Business Profile](#11-seo-and-google-business-profile)       | 1 h               | Getting found              |
-| 12 | [Honest portfolio &amp; numbers](#12-honest-portfolio-and-numbers)           | ongoing           | Website                    |
-| 13 | [Android app](#13-android-app)                                               | 10 min            | Optional                   |
-| 14 | [Client billing &amp; payment reminders](#14-client-billing-and-payment-reminders) | 30 min + approval | Maintenance, reminders     |
-| 15 | [AI autopilot: weekly posts, reel, blog](#15-ai-autopilot-weekly-posts-reel-and-blog) | 15 min       | Marketing                  |
+| #  | What                                                                                 | Time              | Needed for                               |
+| -- | ------------------------------------------------------------------------------------ | ----------------- | ---------------------------------------- |
+| 1  | [Domains &amp; DNS](#1-domains-nameservers-and-dns)                                   | 10 min            | Everything (mostly done)                 |
+| 2  | [Email: receive, send, not spam](#2-email-receive-send-and-stay-out-of-spam)          | 30 min            | Mail, sequences (**DMARC broken**) |
+| 3  | [Who gets access to what](#3-who-gets-access-to-what)                                 | 15 min            | The team                                 |
+| 4  | [WhatsApp Business API](#4-whatsapp-business-api-meta)                                | 45 min + approval | WhatsApp inbox, broadcasts               |
+| 5  | [Facebook &amp; Instagram](#5-facebook--instagram-publishing)                         | 15 min            | Social studio                            |
+| 6  | [Google Drive](#6-google-drive-company-files)                                         | 15 min            | Company Drive                            |
+| 7  | [Cold email &amp; prospecting](#7-cold-email-prospecting-and-sequences)               | 20 min            | Prospects & sequences                    |
+| 8  | [Call lists](#8-call-lists-from-excel)                                                | 5 min             | The marketing team                       |
+| 9  | [Telegram](#9-telegram-channel-optional)                                              | 5 min             | Optional                                 |
+| 10 | [Phone (Twilio)](#10-phone-menu-ai-receptionist-click-to-call-optional)               | 30 min            | Optional                                 |
+| 11 | [Google Search, Business Profile](#11-seo-and-google-business-profile)                | 1 h               | Getting found                            |
+| 12 | [Honest portfolio &amp; numbers](#12-honest-portfolio-and-numbers)                    | ongoing           | Website                                  |
+| 13 | [Android app](#13-android-app)                                                        | 10 min            | Optional                                 |
+| 14 | [Client billing &amp; payment reminders](#14-client-billing-and-payment-reminders)    | 30 min + approval | Maintenance, reminders                   |
+| 15 | [AI autopilot: weekly posts, reel, blog](#15-ai-autopilot-weekly-posts-reel-and-blog) | 15 min            | Marketing                                |
 
 ---
 
@@ -74,22 +74,30 @@ MX records are in place. Confirm the routing rule:
 
 - [X] Test: reply to the message from 2a inside the app. It should reach your Gmail.
 
-### 2c. Fix DMARC (5 minutes, still needed)
+### 2c. Fix DMARC (5 minutes, still broken: this is why mail lands in spam)
 
-Checked 13 Dec 2026: **lynvo.tech has two DMARC records** (counts as none, and one starts with an
-invisible character) and **lynvo.studio has none**. Gmail and Yahoo require one.
+Checked 17 Dec 2026: both domains have a `_dmarc` record, but **both start with a backtick
+character** (the code-formatting mark was pasted along with the value). A DMARC record must start
+with exactly `v=DMARC1`, so receivers ignore both, and to Gmail, Yahoo and Outlook the domains have
+**no DMARC at all**. Since 2024 they junk or reject bulk and cold mail without it.
 
-1. Cloudflare → **lynvo.tech** → **DNS → Records**
-   ([https://dash.cloudflare.com/?to=/:account/:zone/dns/records](https://dash.cloudflare.com/?to=/:account/:zone/dns/records)). Search `_dmarc`. **Delete both**
-   TXT records.
-2. **Add record** → Type `TXT`, Name `_dmarc`, Content:
-   `v=DMARC1; p=none; rua=mailto:contact@lynvo.tech; adkim=r; aspf=r`
-3. Do the same on **lynvo.studio** (there is nothing to delete there).
-4. After 2–4 weeks with no problems, change `p=none` to `p=quarantine` on both.
-5. Add both domains to Google Postmaster Tools: [https://postmaster.google.com](https://postmaster.google.com).
+On **each** domain (lynvo.studio and lynvo.tech):
 
-- [X] lynvo.tech has exactly one `_dmarc` record
-- [X] lynvo.studio has one `_dmarc` record
+1. Cloudflare → the domain → **DNS → Records**
+   ([https://dash.cloudflare.com/?to=/:account/:zone/dns/records](https://dash.cloudflare.com/?to=/:account/:zone/dns/records)). Search `_dmarc`, click **Edit**.
+2. Clear the Content box and type it fresh (don't copy from this page). It must begin with the
+   letter v and end with the letter r, with no quotes or backticks:
+
+   v=DMARC1; p=none; rua=mailto:contact@lynvo.tech; adkim=r; aspf=r
+3. **Save**. Check with [https://mxtoolbox.com/dmarc.aspx](https://mxtoolbox.com/dmarc.aspx): it should say "DMARC record found" with no errors.
+4. lynvo.studio sends its DMARC reports to a lynvo.tech address, so lynvo.tech must allow it:
+   on **lynvo.tech** add a TXT record, Name `lynvo.studio._report._dmarc`, Content `v=DMARC1`.
+5. After 2–4 weeks with no problems, change `p=none` to `p=quarantine` on both.
+6. Add both domains to Google Postmaster Tools: [https://postmaster.google.com](https://postmaster.google.com) (shows your spam rate).
+
+- [ ] lynvo.tech DMARC passes on mxtoolbox
+- [ ] lynvo.studio DMARC passes on mxtoolbox
+- [ ] Report authorisation record added on lynvo.tech
 
 ### 2d. Postal address for cold email
 
@@ -100,6 +108,25 @@ Every sales email must show a real postal address (US, UK, EU, Canada, Australia
 - [X] One mailbox (e.g. `sales@lynvo.studio`) has **Outreach** turned on in **Settings →
   Mailboxes** ([https://app.lynvo.studio/admin/mailboxes](https://app.lynvo.studio/admin/mailboxes)). Email sequences only send from
   outreach mailboxes, which add the address and a one-click opt-out automatically.
+
+### 2e. Bounces, spam complaints and tracking (10 minutes)
+
+The app now refuses to send to addresses whose domain can't receive mail (typos like gmial.com,
+dead domains), and learns about every bounce from Resend:
+
+1. [https://resend.com/webhooks](https://resend.com/webhooks) → **Add endpoint** → URL
+   `https://app.lynvo.studio/api/webhooks/resend` → tick all **email.*** events → **Add**.
+2. Open the endpoint, copy the **Signing secret** (`whsec_…`) → paste it in
+   [Connections](https://app.lynvo.studio/admin/growth/connections) → *Resend webhook signing secret*.
+3. Resend → [Domains](https://resend.com/domains) → each domain → **Configuration**: turn **off**
+   *Click tracking* and *Open tracking*. Rewritten links and tracking pixels on a new domain are a
+   strong spam signal, and Apple Mail makes open counts meaningless anyway.
+
+After that, hard-bounced and "marked as spam" addresses go on the do-not-contact list
+automatically, and Mail shows *Delivered* / *Bounced* on every email you send.
+
+- [ ] Webhook added and secret pasted
+- [ ] Click and open tracking off on both domains
 
 ---
 
@@ -329,9 +356,20 @@ a US/UK number works for overseas clients.
    DesignRush, Justdial, IndiaMART, LinkedIn company page. Same name, address and phone everywhere.
 5. **Content:** each service under **Websites → Services** needs your own longer intro and 3–5 FAQs.
    One blog post a week answering a real client question.
+6. **Let AI assistants read the site (GEO).** Cloudflare's *Block AI bots* setting is on for both
+   domains: the live robots.txt blocks GPTBot, ClaudeBot, Google-Extended (Gemini), Applebot-Extended,
+   Amazonbot and Meta. While it's on, ChatGPT, Claude and Gemini learn nothing about LYNVO from the site.
+   Cloudflare → the domain → **AI Crawl Control** (older dashboards: **Security → Bots**) → set
+   *Block AI bots* to **Do not block**, and turn off *Manage robots.txt* (the app's own robots.txt
+   already allows AI search bots and keeps /admin private). Do it on both domains, then check
+   [https://lynvo.studio/robots.txt](https://lynvo.studio/robots.txt): the long "Disallow: /" list should be gone.
+7. **llms.txt:** [https://lynvo.studio/llms.txt](https://lynvo.studio/llms.txt) and [https://lynvo.tech/llms.txt](https://lynvo.tech/llms.txt) now list your services,
+   articles and FAQs for AI assistants, built from the CMS. Nothing to do; keep service intros and
+   FAQs filled in, because that's what they read.
 
 - [ ] Both sitemaps submitted
 - [ ] Business Profile live
+- [ ] AI bots allowed on both domains
 
 ---
 
