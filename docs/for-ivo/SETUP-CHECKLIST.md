@@ -125,7 +125,7 @@ dead domains), and learns about every bounce from Resend:
 After that, hard-bounced and "marked as spam" addresses go on the do-not-contact list
 automatically, and Mail shows *Delivered* / *Bounced* on every email you send.
 
-- [ ] Webhook added and secret pasted
+- [X] Webhook added and secret saved (Worker secret RESEND_WEBHOOK_SECRET, 17 Dec 2026)
 - [ ] Click and open tracking off on both domains
 
 ---
